@@ -34,7 +34,6 @@ struct ContentView: View {
 
     @Default(.useMusicVisualizer) var useMusicVisualizer
 
-    @Default(.showNotHumanFace) var showNotHumanFace
 
     // Shared interactive spring for movement/resizing to avoid conflicting animations
     private let animationSpring = Animation.interactiveSpring(response: 0.38, dampingFraction: 0.8, blendDuration: 0)
@@ -67,11 +66,6 @@ struct ContentView: View {
         } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music)
             && vm.notchState == .closed && musicLayout.isActive
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
-        {
-            chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
-        } else if !coordinator.expandingView.show && vm.notchState == .closed
-            && !musicLayout.isActive && Defaults[.showNotHumanFace]
-            && !vm.hideOnClosed
         {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
         }
@@ -110,6 +104,7 @@ struct ContentView: View {
                             .fill(.black)
                             .frame(height: 1)
                             .padding(.horizontal, topCornerRadius)
+                            .allowsHitTesting(false)
                     }
                     .shadow(
                         color: ((vm.notchState == .open || isHovering) && Defaults[.enableShadow])
@@ -145,7 +140,7 @@ struct ContentView: View {
                     }
                     .conditionalModifier(Defaults[.closeGestureEnabled] && Defaults[.enableGestures]) { view in
                         view
-                            .panGesture(direction: .up) { translation, phase in
+                            .panGesture(direction: .up, topEdgeHeight: usageCloseGestureHeight) { translation, phase in
                                 handleUpGesture(translation: translation, phase: phase)
                             }
                     }
@@ -174,11 +169,11 @@ struct ContentView: View {
                             }
                         }
                         if newState == .open {
-                            // Notch-wide ⌘1–3 / ⌘⇧[] + key focus on any tab
+                            // Notch-wide ⌘1–N / ⌘⇧[] + key focus on any tab
                             ClipboardKeyboardMonitor.shared.startNotchSession()
-                            NotificationCenter.default.post(name: .clipboardTabKeyFocus, object: true)
+                            vm.notchWindow?.setNotchKeyFocus(true)
                         } else if newState == .closed {
-                            NotificationCenter.default.post(name: .clipboardTabKeyFocus, object: false)
+                            vm.notchWindow?.setNotchKeyFocus(false)
                             ClipboardKeyboardMonitor.shared.stop()
                             NotificationCenter.default.post(name: .clipboardRequestCloseQuickLook, object: nil)
                         }
@@ -189,12 +184,11 @@ struct ContentView: View {
                         // commit the new view; side effects can then execute
                         // on the next run-loop turn without re-entering layout.
                         DispatchQueue.main.async {
-                            guard self.coordinator.currentView == newView else { return }
+                            guard self.vm.notchState == .open, self.coordinator.currentView == newView else { return }
                             if newView == .clipboard {
                                 // Every entry (click / ⌘3 / ⌘⇧[]): re-activate handlers + key focus.
                                 // ClipboardHistoryView listens and rebinds callbacks (onAppear may race with transition).
                                 NotificationCenter.default.post(name: .clipboardTabDidActivate, object: nil)
-                                NotificationCenter.default.post(name: .clipboardTabKeyFocus, object: true)
                             } else {
                                 // Drop clipboard-only handlers; keep notch-wide ⌘ session + key focus
                                 ClipboardKeyboardMonitor.shared.disableClipboardHandlers()
@@ -258,8 +252,7 @@ struct ContentView: View {
 
             if isTargeted {
                 if vm.notchState == .closed {
-                    coordinator.currentView = .shelf
-                    doOpen()
+                    doOpen(to: .shelf)
                 }
                 return
             }
@@ -332,8 +325,6 @@ struct ContentView: View {
                               gestureProgress: gestureProgress
                           )
                               .frame(alignment: .center)
-                      } else if !coordinator.expandingView.show && vm.notchState == .closed && !musicLayout.isActive && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
-                          BoringFaceAnimation()
                        } else if vm.notchState == .open {
                            BoringHeader()
                                .frame(height: max(24, vm.effectiveClosedNotchHeight))
@@ -393,27 +384,6 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    func BoringFaceAnimation() -> some View {
-        HStack {
-            HStack {
-                Rectangle()
-                    .fill(.clear)
-                    .frame(
-                        width: max(0, vm.effectiveClosedNotchHeight - 12),
-                        height: max(0, vm.effectiveClosedNotchHeight - 12)
-                    )
-                Rectangle()
-                    .fill(.black)
-                    .frame(width: vm.closedNotchSize.width - 20)
-                MinimalFaceFeatures()
-            }
-        }.frame(
-            height: vm.effectiveClosedNotchHeight,
-            alignment: .center
-        )
-    }
-
-    @ViewBuilder
     var dragDetector: some View {
         if Defaults[.boringShelf] && vm.notchState == .closed {
             Color.clear
@@ -429,10 +399,18 @@ struct ContentView: View {
         }
     }
 
-    private func doOpen() {
+    private func doOpen(to view: NotchViews? = nil) {
+        guard vm.notchState == .closed else { return }
         withAnimation(animationSpring) {
-            vm.open()
+            vm.open(to: view)
         }
+    }
+
+    private func usageCloseGestureHeight() -> CGFloat? {
+        guard coordinator.currentView == .usage else { return nil }
+        // Keep vertical scrolling in the account list and its detail panels,
+        // even when the list reaches the last account.
+        return max(24, vm.effectiveClosedNotchHeight)
     }
 
     // MARK: - Hover Management
@@ -540,7 +518,7 @@ struct ContentView: View {
 }
 
 /// Keeps tab selection input separate from construction of the selected tab.
-/// A rapid ⌘1/⌘2/⌘3 sequence should not enqueue a full SwiftUI subtree rebuild
+/// A rapid sequence of tab shortcuts should not enqueue a full SwiftUI subtree rebuild
 /// for every intermediate key event.
 private struct TabContentView: View {
     @ObservedObject private var coordinator = BoringViewCoordinator.shared

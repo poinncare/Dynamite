@@ -20,14 +20,6 @@ class AppleMusicController: MediaControllerProtocol {
         $playbackState.eraseToAnyPublisher()
     }
 
-    var supportsVolumeControl: Bool {
-        return true
-    }
-
-    var supportsFavorite: Bool {
-        return true
-    }
-
     private var notificationTask: Task<Void, Never>?
     
     // MARK: - Initialization
@@ -82,55 +74,14 @@ class AppleMusicController: MediaControllerProtocol {
         await updatePlaybackInfo()
     }
     
-    func toggleShuffle() async {
-        await executeCommand("set shuffle enabled to not shuffle enabled")
-        try? await Task.sleep(for: .milliseconds(150))
-        await updatePlaybackInfo()
-    }
-    
-    func toggleRepeat() async {
-        await executeCommand("""
-            if song repeat is off then
-                set song repeat to all
-            else if song repeat is all then
-                set song repeat to one
-            else
-                set song repeat to off
-            end if
-            """)
-        try? await Task.sleep(for: .milliseconds(150))
-        await updatePlaybackInfo()
-    }
-    
-    func setVolume(_ level: Double) async {
-        let clampedLevel = max(0.0, min(1.0, level))
-        let volumePercentage = Int(clampedLevel * 100)
-        await executeCommand("set sound volume to \(volumePercentage)")
-        try? await Task.sleep(for: .milliseconds(150))
-        await updatePlaybackInfo()
-    }
-    
     func isActive() -> Bool {
         let runningApps = NSWorkspace.shared.runningApplications
         return runningApps.contains { $0.bundleIdentifier == "com.apple.Music" }
     }
 
-    func setFavorite(_ favorite: Bool) async {
-        let script = """
-        tell application \"Music\"
-            try
-                set favorited of current track to " + (favorite ? "true" : "false") + "
-            end try
-        end tell
-        """
-        try? await AppleScriptHelper.executeVoid(script)
-        try? await Task.sleep(for: .milliseconds(150))
-        await updatePlaybackInfo()
-    }
-    
     func updatePlaybackInfo() async {
         guard let descriptor = try? await fetchPlaybackInfoAsync() else { return }
-        guard descriptor.numberOfItems >= 11 else { return }
+        guard descriptor.numberOfItems >= 7 else { return }
         var updatedState = self.playbackState
         
         updatedState.isPlaying = descriptor.atIndex(1)?.booleanValue ?? false
@@ -139,14 +90,7 @@ class AppleMusicController: MediaControllerProtocol {
         updatedState.album = descriptor.atIndex(4)?.stringValue ?? "Unknown"
         updatedState.currentTime = descriptor.atIndex(5)?.doubleValue ?? 0
         updatedState.duration = descriptor.atIndex(6)?.doubleValue ?? 0
-        updatedState.isShuffled = descriptor.atIndex(7)?.booleanValue ?? false
-        let repeatModeValue = descriptor.atIndex(8)?.int32Value ?? 0
-        updatedState.repeatMode = RepeatMode(rawValue: Int(repeatModeValue)) ?? .off
-        let volumePercentage = descriptor.atIndex(9)?.int32Value ?? 50
-        updatedState.volume = Double(volumePercentage) / 100.0
-        updatedState.artwork = descriptor.atIndex(10)?.data as Data?
-        let lovedState = descriptor.atIndex(11)?.booleanValue ?? false
-        updatedState.isFavorite = lovedState
+        updatedState.artwork = descriptor.atIndex(7)?.data as Data?
         updatedState.lastUpdated = Date()
         self.playbackState = updatedState
     }
@@ -169,27 +113,15 @@ class AppleMusicController: MediaControllerProtocol {
                 set currentTrackAlbum to album of current track
                 set trackPosition to player position
                 set trackDuration to duration of current track
-                set shuffleState to shuffle enabled
-                set repeatState to song repeat
-                if repeatState is off then
-                    set repeatValue to 1
-                else if repeatState is one then
-                    set repeatValue to 2
-                else if repeatState is all then
-                    set repeatValue to 3
-                end if
-
                 try
                     set artData to data of artwork 1 of current track
                 on error
                     set artData to ""
                 end try
                 
-                set currentVolume to sound volume
-                set favoriteState to favorited of current track
-                return {playerState, currentTrackName, currentTrackArtist, currentTrackAlbum, trackPosition, trackDuration, shuffleState, repeatValue, currentVolume, artData, favoriteState}
+                return {playerState, currentTrackName, currentTrackArtist, currentTrackAlbum, trackPosition, trackDuration, artData}
             on error
-                return {false, "Not Playing", "Unknown", "Unknown", 0, 0, false, 0, 50, "", false}
+                return {false, "Not Playing", "Unknown", "Unknown", 0, 0, ""}
             end try
         end tell
         """

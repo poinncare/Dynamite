@@ -9,7 +9,7 @@
 
 import Foundation
 
-/// Agent identity IDs matching Orca's `TuiAgent` union.
+/// Stable agent identifiers.
 enum TuiAgentID: String, CaseIterable, Identifiable, Codable, Sendable {
     case claude
     case claudeAgentTeams = "claude-agent-teams"
@@ -37,6 +37,7 @@ enum TuiAgentID: String, CaseIterable, Identifiable, Codable, Sendable {
     case cursor
     case droid
     case kimi
+    case minimax
     case mistralVibe = "mistral-vibe"
     case qwenCode = "qwen-code"
     case rovo
@@ -90,7 +91,7 @@ struct AgentCatalogEntry: Identifiable, Sendable {
 }
 
 enum AgentCatalog {
-    // MARK: - TUI_AGENT_CONFIG (exact parity with Orca)
+    // MARK: - TUI_AGENT_CONFIG
 
     static let tuiAgentConfig: [TuiAgentID: TuiAgentConfig] = [
         .claude: .init(
@@ -102,12 +103,12 @@ enum AgentCatalog {
             expectedProcess: "claude"
         ),
         .claudeAgentTeams: .init(
-            // Why: an Orca-provided launch mode, not a separate binary; detection follows the Orca CLI.
+            // Why: Agent Teams uses a helper CLI to launch Claude.
             detectCmd: "orca",
             detectCmdAliases: ["orca-dev", "orca-ide"],
-            // Why: require Claude too so fresh installs (Orca shim always present) don't report Agent Teams without an agent CLI.
+            // Why: require Claude too so fresh installs don't report Agent Teams without an agent CLI.
             detectRequiredCommands: ["claude"],
-            // Why: Windows/WSL use Claude's in-process Agent Teams fallback, not this Orca native-pane/tmux-shim wrapper.
+            // Why: Windows/WSL use Claude's in-process Agent Teams fallback, not this native-pane/tmux-shim wrapper.
             detectUnsupportedRuntimes: [.win32, .wsl],
             launchCmd: "orca claude-teams",
             expectedProcess: "claude"
@@ -378,7 +379,7 @@ enum AgentCatalog {
 
     // MARK: - Detection command table (KNOWN_TUI_AGENT_DETECTION_COMMANDS)
 
-    /// Flattened detection commands — one entry per detectCmd / alias, as in Orca.
+    /// Flattened detection commands — one entry per detectCmd / alias.
     static let knownDetectionCommands: [TuiAgentDetectionCommand] = {
         TuiAgentID.allCases.flatMap { id -> [TuiAgentDetectionCommand] in
             guard let config = tuiAgentConfig[id] else { return [] }
@@ -397,10 +398,9 @@ enum AgentCatalog {
 
     static let catalog: [AgentCatalogEntry] = [
         .init(id: .claude, label: "Claude", cmd: "claude", homepageUrl: "https://docs.anthropic.com/claude/docs/claude-code"),
-        .init(id: .claudeAgentTeams, label: "Claude Agent Teams", cmd: "orca", homepageUrl: "https://code.claude.com/docs/agent-teams"),
         .init(id: .openclaude, label: "OpenClaude", cmd: "openclaude", homepageUrl: "https://openclaude.gitlawb.com/"),
         .init(id: .codex, label: "Codex", cmd: "codex", homepageUrl: "https://github.com/openai/codex"),
-        .init(id: .grok, label: "Grok", cmd: "grok", homepageUrl: "https://x.ai/cli", faviconDomain: "x.ai"),
+        .init(id: .grok, label: "Grok Build", cmd: "grok", homepageUrl: "https://docs.grok.com/build", faviconDomain: "x.ai"),
         .init(id: .copilot, label: "GitHub Copilot", cmd: "copilot", homepageUrl: "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli"),
         .init(id: .opencode, label: "OpenCode", cmd: "opencode", homepageUrl: "https://opencode.ai/docs/cli/"),
         .init(id: .mimoCode, label: "MiMo Code", cmd: "mimo", homepageUrl: "https://mimo.xiaomi.com/coder", faviconDomain: "mimo.xiaomi.com"),
@@ -424,6 +424,7 @@ enum AgentCatalog {
         .init(id: .cursor, label: "Cursor", cmd: "cursor-agent", homepageUrl: "https://cursor.com/cli", faviconDomain: "cursor.com"),
         .init(id: .droid, label: "Droid", cmd: "droid", homepageUrl: "https://docs.factory.ai/cli/getting-started/quickstart"),
         .init(id: .kimi, label: "Kimi", cmd: "kimi", homepageUrl: "https://www.kimi.com/code/docs/en/kimi-code-cli/getting-started.html", faviconDomain: "moonshot.cn"),
+        .init(id: .minimax, label: "MiniMax Code", cmd: "minimax", homepageUrl: "https://www.minimax.io/", faviconDomain: "minimax.io"),
         .init(id: .mistralVibe, label: "Mistral Vibe", cmd: "vibe", homepageUrl: "https://github.com/mistralai/mistral-vibe", faviconDomain: "mistral.ai"),
         .init(id: .qwenCode, label: "Qwen Code", cmd: "qwen", homepageUrl: "https://github.com/QwenLM/qwen-code", faviconDomain: "qwenlm.github.io"),
         .init(id: .rovo, label: "Rovo Dev", cmd: "rovo", homepageUrl: "https://support.atlassian.com/rovo/docs/install-and-run-rovo-dev-cli-on-your-device/", faviconDomain: "atlassian.com"),

@@ -17,6 +17,8 @@
 	<true/>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
 	<key>SUPublicEDKey</key>
 	<string>1afrCzlRgPnOCLez10uAxPVxBzIw0zsCpaGvWya4qY8=</string>
 	<key>UTImportedTypeDeclarations</key>

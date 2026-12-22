@@ -106,6 +106,11 @@ struct ClipboardCardView: View {
 
     private var isVisualMedia: Bool { contentKind.isVisualMedia }
 
+    private var mediaAspectRatio: CGFloat {
+        guard let mediaThumbnail, mediaThumbnail.size.height > 0 else { return 1 }
+        return mediaThumbnail.size.width / mediaThumbnail.size.height
+    }
+
     var body: some View {
         let _ = accentColor.revision
         ZStack(alignment: .bottomLeading) {
@@ -193,7 +198,7 @@ struct ClipboardCardView: View {
             if let mediaThumbnail {
                 Image(nsImage: mediaThumbnail)
                     .resizable()
-                    .aspectRatio(contentMode: .fill)
+                    .aspectRatio(mediaAspectRatio, contentMode: .fill)
                     .frame(width: cardWidth, height: cardHeight)
                     .clipped()
             } else if mediaLoadFailed {

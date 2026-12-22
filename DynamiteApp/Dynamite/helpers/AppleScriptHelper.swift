@@ -11,14 +11,12 @@ struct AppleScriptValue: Sendable {
     let booleanValue: Bool?
     let stringValue: String?
     let doubleValue: Double?
-    let int32Value: Int32?
     let data: Data?
 
     init(_ descriptor: NSAppleEventDescriptor) {
         booleanValue = descriptor.booleanValue
         stringValue = descriptor.stringValue
         doubleValue = descriptor.doubleValue
-        int32Value = descriptor.int32Value
         data = descriptor.data as Data?
     }
 }
@@ -37,9 +35,6 @@ struct AppleScriptResult: Sendable {
     }
 
     var numberOfItems: Int { values.count }
-    var booleanValue: Bool { values.first?.booleanValue ?? false }
-    var stringValue: String? { values.first?.stringValue }
-    var int32Value: Int32 { values.first?.int32Value ?? 0 }
 
     func atIndex(_ index: Int) -> AppleScriptValue? {
         guard index > 0, values.indices.contains(index - 1) else { return nil }

@@ -3,6 +3,7 @@
 //  Dynamite — ported from Orca src/shared/rate-limit-types.ts
 //
 
+import CoreFoundation
 import Foundation
 import SwiftUI
 
@@ -21,6 +22,7 @@ enum ProviderRateLimitStatus: String, Equatable, Sendable, Codable {
     case idle
     case fetching
     case ok
+    case partial
     case error
     case unavailable
 }
@@ -95,7 +97,7 @@ enum UsageProviderID: String, CaseIterable, Identifiable, Sendable, Codable {
         case .opencodeGo: return "OpenCode Go"
         case .kimi: return "Kimi"
         case .minimax: return "MiniMax"
-        case .grok: return "Grok"
+        case .grok: return "Grok Build"
         case .antigravity: return "Antigravity"
         }
     }
@@ -115,6 +117,13 @@ enum UsageProviderID: String, CaseIterable, Identifiable, Sendable, Codable {
     }
 }
 
+struct UsageAccount: Equatable, Sendable, Codable {
+    var id: String
+    var label: String
+    var isActive: Bool
+    var managedProviderID: String?
+}
+
 struct ProviderRateLimits: Equatable, Sendable, Identifiable, Codable {
     var provider: UsageProviderID
     var session: RateLimitWindow?
@@ -126,12 +135,35 @@ struct ProviderRateLimits: Equatable, Sendable, Identifiable, Codable {
     var error: String?
     var status: ProviderRateLimitStatus
     var usageMetadata: UsageRateLimitMetadata?
+    var account: UsageAccount? = nil
+    var billingResetAt: Int64? = nil
+    var sampleExpiresAt: Int64? = nil
 
-    var id: String { provider.rawValue }
+    var id: String { account.map { "\(provider.rawValue):\($0.id)" } ?? provider.rawValue }
 
     var hasUsableWindows: Bool {
         session != nil || weekly != nil || monthly != nil || fableWeekly != nil
             || (buckets?.isEmpty == false)
+    }
+
+    func presenting(at date: Date) -> Self {
+        guard status == .ok else { return self }
+        let now = Int64(date.timeIntervalSince1970 * 1000)
+        func current(_ window: RateLimitWindow?) -> RateLimitWindow? {
+            if let sampleExpiresAt, sampleExpiresAt <= now { return nil }
+            if let reset = window?.resetsAt, reset <= now { return nil }
+            return window
+        }
+        var result = self
+        result.session = current(session)
+        result.weekly = current(weekly)
+        result.fableWeekly = current(fableWeekly)
+        result.monthly = current(monthly)
+        result.buckets = buckets?.filter { current($0.asWindow) != nil }
+        if result.hasUsableWindows { return result }
+        result.status = .error
+        result.error = "Waiting for updated usage after reset"
+        return result
     }
 
     static func placeholder(
@@ -154,67 +186,63 @@ struct ProviderRateLimits: Equatable, Sendable, Identifiable, Codable {
     }
 }
 
-struct RateLimitState: Equatable, Sendable, Codable {
-    var claude: ProviderRateLimits?
-    var codex: ProviderRateLimits?
-    var gemini: ProviderRateLimits?
-    var opencodeGo: ProviderRateLimits?
-    var kimi: ProviderRateLimits?
-    var antigravity: ProviderRateLimits?
-    var minimax: ProviderRateLimits?
-    var grok: ProviderRateLimits?
-    var grokAuthConfigured: Bool
-    var minimaxCookieConfigured: Bool
+struct RateLimitState: Equatable, Sendable {
+    private var rowsByProvider: [UsageProviderID: [ProviderRateLimits]] = [:]
 
-    static let empty = RateLimitState(
-        claude: nil,
-        codex: nil,
-        gemini: nil,
-        opencodeGo: nil,
-        kimi: nil,
-        antigravity: nil,
-        minimax: nil,
-        grok: nil,
-        grokAuthConfigured: false,
-        minimaxCookieConfigured: false
-    )
+    static let empty = RateLimitState()
 
-    var allProviders: [ProviderRateLimits] {
-        [claude, codex, gemini, opencodeGo, kimi, antigravity, minimax, grok].compactMap { $0 }
+    subscript(provider: UsageProviderID) -> [ProviderRateLimits] {
+        get { rowsByProvider[provider, default: []] }
+        set { rowsByProvider[provider] = newValue }
     }
 
-    /// Providers that should appear in the notch (ok / fetching / error with data / configured).
-    var visibleProviders: [ProviderRateLimits] {
-        allProviders.filter { limits in
-            switch limits.status {
-            case .ok, .fetching, .error:
-                return true
-            case .unavailable, .idle:
-                return limits.session != nil || limits.weekly != nil || limits.monthly != nil
+    mutating func beginRefresh(for providers: some Sequence<UsageProviderID>) {
+        for provider in providers {
+            let existing = self[provider]
+            let loading = ProviderRateLimits.placeholder(provider: provider, status: .fetching)
+            self[provider] = existing.isEmpty ? [loading] : existing.map { row in
+                var pending = loading
+                pending.account = row.account
+                return pending
             }
         }
     }
 }
 
 enum RateLimitFormatting {
+    static var nowMs: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+
+    static func percent(_ value: Any?) -> Double? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let used = number.doubleValue
+        guard used.isFinite, used >= 0 else { return nil }
+        return min(100, used)
+    }
+
+    static func window(used: Any?, minutes: Int?, reset: Any?, now: Int64 = nowMs) -> RateLimitWindow? {
+        guard let usedPercent = percent(used) else { return nil }
+        let resetTime = parseResetTimestamp(reset)
+        if let resetTime, resetTime <= now { return nil }
+        return .init(usedPercent: usedPercent, windowMinutes: max(0, minutes ?? 0),
+                     resetsAt: resetTime, resetDescription: resetDescription(fromMs: resetTime))
+    }
+
     static func parseResetTimestamp(_ value: Any?) -> Int64? {
-        if let number = value as? Double {
-            guard number.isFinite else { return nil }
-            return Int64(number > 10_000_000_000 ? number : number * 1000)
+        func milliseconds(_ number: Double) -> Int64? {
+            guard number.isFinite, number > 0 else { return nil }
+            let ms = number > 10_000_000_000 ? number : number * 1000
+            // Reject unrepresentable values before converting from JSON numbers.
+            guard ms < Double(Int64.max) else { return nil }
+            return Int64(ms)
         }
-        if let number = value as? Int {
-            let d = Double(number)
-            return Int64(d > 10_000_000_000 ? d : d * 1000)
-        }
-        if let number = value as? Int64 {
-            return number > 10_000_000_000 ? number : number * 1000
+
+        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+            return milliseconds(number.doubleValue)
         }
         if let string = value as? String {
             let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty { return nil }
-            if let numeric = Double(trimmed), numeric.isFinite {
-                return Int64(numeric > 10_000_000_000 ? numeric : numeric * 1000)
-            }
+            if let numeric = Double(trimmed) { return milliseconds(numeric) }
             let formatter = ISO8601DateFormatter()
             formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             if let date = formatter.date(from: trimmed) {
@@ -268,7 +296,7 @@ enum RateLimitFormatting {
     }
 
     static func barColor(usedPercent: Double) -> Color {
-        // Match Orca status-bar urgency colors
+        // Usage urgency colors
         if usedPercent < 60 { return Color(red: 0.22, green: 0.78, blue: 0.45) }
         if usedPercent < 80 { return Color(red: 0.92, green: 0.78, blue: 0.18) }
         return Color(red: 0.92, green: 0.28, blue: 0.28)

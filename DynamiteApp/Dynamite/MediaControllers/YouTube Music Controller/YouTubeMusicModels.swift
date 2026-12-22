@@ -35,9 +35,6 @@ struct PlaybackResponse: Decodable, Sendable {
     let elapsedSeconds: Double?
     let songDuration: Double?
     let imageSrc: String?
-    let repeatMode: Int?
-    let isShuffled: Bool?
-    let volume: Double?
 }
 
 // MARK: - WebSocket Message Types
@@ -46,9 +43,6 @@ enum WebSocketMessageType: String, Sendable {
     case videoChanged = "VIDEO_CHANGED"
     case playerStateChanged = "PLAYER_STATE_CHANGED"
     case positionChanged = "POSITION_CHANGED"
-    case volumeChanged = "VOLUME_CHANGED"
-    case repeatChanged = "REPEAT_CHANGED"
-    case shuffleChanged = "SHUFFLE_CHANGED"
 }
 
 struct WebSocketMessage {
@@ -100,26 +94,6 @@ extension PlaybackResponse {
                       extractDouble(from: websocketData, key: "songDuration")
         
         let imageSrc = (songData?["imageSrc"] as? String) ?? (websocketData["imageSrc"] as? String)
-        let isShuffled = (websocketData["shuffle"] as? Bool) ?? (songData?["isShuffled"] as? Bool)
-
-        var repeatModeInt: Int? = nil
-        if let repeatVal = websocketData["repeat"] as? String {
-            switch repeatVal.uppercased() {
-            case "NONE": repeatModeInt = 0
-            case "ALL": repeatModeInt = 1
-            case "ONE": repeatModeInt = 2
-            default: break
-            }
-        } else if let repeatStr = songData?["repeat"] as? String {
-            switch repeatStr.uppercased() {
-            case "NONE": repeatModeInt = 0
-            case "ALL": repeatModeInt = 1
-            case "ONE": repeatModeInt = 2
-            default: break
-            }
-        }
-        
-        let volume = extractDouble(from: websocketData, key: "volume") ?? extractDouble(from: songData, key: "volume")
 
         return PlaybackResponse(
             isPaused: isPaused,
@@ -128,25 +102,7 @@ extension PlaybackResponse {
             album: album,
             elapsedSeconds: elapsed,
             songDuration: duration,
-            imageSrc: imageSrc,
-            repeatMode: repeatModeInt,
-            isShuffled: isShuffled,
-            volume: volume
-        )
-    }
-    
-    func with(elapsedSeconds: Double) -> PlaybackResponse {
-        PlaybackResponse(
-            isPaused: isPaused,
-            title: title,
-            artist: artist,
-            album: album,
-            elapsedSeconds: elapsedSeconds,
-            songDuration: songDuration,
-            imageSrc: imageSrc,
-            repeatMode: repeatMode,
-            isShuffled: isShuffled,
-            volume: volume
+            imageSrc: imageSrc
         )
     }
 }

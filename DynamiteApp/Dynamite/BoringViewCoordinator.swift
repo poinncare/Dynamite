@@ -184,9 +184,6 @@ class BoringViewCoordinator: ObservableObject {
         Defaults.publisher(.clipboardEnabled)
             .sink { [weak self] _ in self?.ensureCurrentViewIsVisible() }
             .store(in: &spaceFeatureCancellables)
-        Defaults.publisher(.usageTabEnabled)
-            .sink { [weak self] _ in self?.ensureCurrentViewIsVisible() }
-            .store(in: &spaceFeatureCancellables)
     }
 
     private func ensureCurrentViewIsVisible() {

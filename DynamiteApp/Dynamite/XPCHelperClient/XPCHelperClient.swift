@@ -247,3 +247,26 @@ extension Notification.Name {
     static let accessibilityAuthorizationChanged = Notification.Name("accessibilityAuthorizationChanged")
 }
 
+
+extension XPCHelperClient {
+    @MainActor
+    func addCodexAccount() async -> Bool {
+        do {
+            return try await ensureRemoteService().withContinuation { service, continuation in
+                service.addCodexAccount { continuation.resume(returning: $0) }
+            }
+        } catch { return false }
+    }
+
+    func openCodex(profileID: String, providerID: String) async -> Bool {
+        do {
+            return try await ensureRemoteService().withContinuation { service, continuation in
+                service.openCodex(profileID, providerID: providerID) { opened in
+                    continuation.resume(returning: opened)
+                }
+            }
+        } catch {
+            return false
+        }
+    }
+}

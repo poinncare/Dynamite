@@ -17,7 +17,6 @@ struct TabSelectionView: View {
     @ObservedObject private var spaces = SpacesStore.shared
     @Default(.boringShelf) private var boringShelf
     @Default(.clipboardEnabled) private var clipboardEnabled
-    @Default(.usageTabEnabled) private var usageTabEnabled
     @ObservedObject private var language = LanguageManager.shared
     @State private var draggingKind: SpaceKind?
     @State private var dropTargetKind: SpaceKind?
@@ -27,7 +26,6 @@ struct TabSelectionView: View {
         // Touch feature flags so SwiftUI refreshes when toggles change.
         _ = boringShelf
         _ = clipboardEnabled
-        _ = usageTabEnabled
         return spaces.visibleEntries.enumerated().map { idx, entry in
             (entry, idx + 1)
         }
@@ -52,6 +50,7 @@ struct TabSelectionView: View {
                     // main event loop.
                     selectTabWithoutAnimation(entry.kind.notchView)
                 }
+                .accessibilityIdentifier("notch-tab-\(entry.kind.rawValue)")
                 .frame(height: 26)
                 .padding(.top, keyboard.isCommandHeld ? 10 : 0)
                 .foregroundStyle(entry.kind.notchView == coordinator.currentView ? .white : .gray)

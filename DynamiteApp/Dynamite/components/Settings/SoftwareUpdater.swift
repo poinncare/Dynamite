@@ -60,7 +60,7 @@ struct UpdaterSettingsView: View {
                 }
         } header: {
             HStack {
-                Text("Software updates")
+                Text("Software updates").font(SettingsFont.header)
             }
         }
     }

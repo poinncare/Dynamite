@@ -25,8 +25,15 @@ final class AgentDetectionService: ObservableObject {
         result?.agents.filter(\.isInstalled) ?? []
     }
 
+    func desktopURL(for agent: TuiAgentID) -> URL? {
+        result?.agents.first(where: { $0.id == agent })?.desktopURL
+    }
+
     var allAgents: [DetectedAgent] {
-        result?.agents ?? AgentCatalog.catalog.map {
+        if let result {
+            return result.agents.filter(\.isInstalled) + result.agents.filter { !$0.isInstalled }
+        }
+        return AgentCatalog.catalog.map {
             DetectedAgent(
                 id: $0.id,
                 label: $0.label,
@@ -69,7 +76,11 @@ final class AgentDetectionService: ObservableObject {
     func scan(forceHydrate: Bool) async {
         if isScanning { return }
         isScanning = true
-        let detection = await AgentDetector.detectWithShellPathHydration(forceHydrate: forceHydrate)
+        let desktopApps = UsageDesktopApp.registered.compactMapValues { $0.installedURL() }
+        let detection = await AgentDetector.detectWithShellPathHydration(
+            forceHydrate: forceHydrate,
+            desktopApps: desktopApps
+        )
         result = detection
         lastScanAt = detection.detectedAt
         isScanning = false

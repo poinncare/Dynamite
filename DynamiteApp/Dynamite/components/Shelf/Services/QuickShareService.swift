@@ -10,32 +10,35 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// Dynamic representation of a sharing provider discovered at runtime
-struct QuickShareProvider: Identifiable, Hashable, Sendable {
-    var id: String
-    var imageData: Data?
-    var supportsRawText: Bool
+struct QuickShareProvider: Identifiable, Sendable {
+    static let systemMenu = QuickShareProvider(id: "System Share Menu", icon: nil, supportsRawText: true)
+
+    let id: String
+    let icon: CGImage?
+    let supportsRawText: Bool
 }
 
 class QuickShareService: ObservableObject {
     static let shared = QuickShareService()
     
-    @Published var availableProviders: [QuickShareProvider] = []
+    @Published private(set) var availableProviders: [QuickShareProvider] = [.systemMenu]
     @Published var isPickerOpen = false
     private var cachedServices: [String: NSSharingService] = [:]
+    private var isDiscoveringProviders = false
     // Hold security-scoped URLs during sharing
     private var sharingAccessingURLs: [URL] = []
     private var lifecycleDelegate: SharingLifecycleDelegate?
    
-    init() {
-        Task {
-            await discoverAvailableProviders()
-        }
-    }
+    private init() {}
     
     // MARK: - Provider Discovery
     
     @MainActor
-    func discoverAvailableProviders() async {
+    func discoverAvailableProviders(refresh: Bool = false) async {
+        guard !isDiscoveringProviders, refresh || cachedServices.isEmpty else { return }
+        isDiscoveringProviders = true
+        defer { isDiscoveringProviders = false }
+
         let finder = ShareServiceFinder()
 
         // Use simple test items without creating actual temp files
@@ -46,18 +49,23 @@ class QuickShareService: ObservableObject {
         ]
 
         let services = await finder.findApplicableServices(for: testItems)
+        guard !services.isEmpty else { return }
 
         var providers: [QuickShareProvider] = []
+        var discoveredServices: [String: NSSharingService] = [:]
 
         for svc in services {
             let title = svc.title
-            let imgData = svc.image.tiffRepresentation
-            let supportsRawText = svc.canPerform(withItems: ["Test Text"])
-            let provider = QuickShareProvider(id: title, imageData: imgData, supportsRawText: supportsRawText)
-            if !providers.contains(provider) {
-                providers.append(provider)
-                cachedServices[title] = svc
+            guard title != QuickShareProvider.systemMenu.id, discoveredServices[title] == nil else { continue }
+            let provider = autoreleasepool {
+                QuickShareProvider(
+                    id: title,
+                    icon: Self.makeIcon(from: svc.image),
+                    supportsRawText: svc.canPerform(withItems: ["Test Text"])
+                )
             }
+            providers.append(provider)
+            discoveredServices[title] = svc
         }
         
         if let idx = providers.firstIndex(where: { $0.id == "AirDrop" }) {
@@ -65,12 +73,35 @@ class QuickShareService: ObservableObject {
             providers.insert(ad, at: 0)
         }
 
-        if !providers.contains(where: { $0.id == "System Share Menu" }) {
-            providers.append(QuickShareProvider(id: "System Share Menu", imageData: nil, supportsRawText: true))
-        }
+        providers.append(.systemMenu)
+        cachedServices = discoveredServices
+        availableProviders = providers
+    }
 
-        self.availableProviders = providers
+    private static func makeIcon(from source: NSImage) -> CGImage? {
+        // Quick Share draws icons up to 34 points wide. Draw directly into a
+        // Retina-sized bitmap so the catalog never stores the original pixels.
+        let pixels = 68
+        guard source.size.width > 0, source.size.height > 0,
+              let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: pixels * 4, bitsPerPixel: 32
+              ),
+              let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
 
+        let side = CGFloat(pixels)
+        let scale = min(side / source.size.width, side / source.size.height)
+        let width = source.size.width * scale
+        let height = source.size.height * scale
+        let target = NSRect(x: (side - width) / 2, y: (side - height) / 2, width: width, height: height)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        context.cgContext.clear(CGRect(x: 0, y: 0, width: side, height: side))
+        source.draw(in: target, from: .zero, operation: .sourceOver, fraction: 1)
+        NSGraphicsContext.restoreGraphicsState()
+
+        return bitmap.cgImage
     }
     
     // MARK: - File Picker
@@ -194,18 +225,5 @@ private class SharingServiceDelegate: NSObject {}
         }
         print("❌ Failed to resolve bookmark for shelf item")
         return nil
-    }
-}
-
-// MARK: - App Storage Extension for Provider Selection
-
-extension QuickShareProvider {
-    static var defaultProvider: QuickShareProvider {
-        let svc = QuickShareService.shared
-
-        if let airdrop = svc.availableProviders.first(where: { $0.id == "AirDrop" }) {
-            return airdrop
-        }
-        return svc.availableProviders.first ?? QuickShareProvider(id: "System Share Menu", imageData: nil, supportsRawText: true)
     }
 }

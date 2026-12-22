@@ -1,48 +1,27 @@
 //
 //  UsageTabView.swift
-//  Dynamite — Orca-style usage:
-//    default: providers in a single horizontal strip (status-bar chips)
-//    click:   detail panel for that provider (popover layout)
+//  Dynamite — Compact usage list
 //
 
 import SwiftUI
+import Defaults
 
 struct UsageTabView: View {
+    @Default(.usageAgentIDs) private var selectedIDs
+    @ObservedObject private var agents = AgentDetectionService.shared
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject private var rateLimits = RateLimitService.shared
     @ObservedObject private var language = LanguageManager.shared
 
     @State private var now = Date()
-    /// Selected provider for expanded detail; nil = compact strip.
-    @State private var expandedProvider: UsageProviderID?
+    @State private var viewID = UUID()
 
     var body: some View {
         GeometryReader { geo in
             let providers = displayProviders
             ZStack {
-                if providers.allSatisfy({ $0.status == .unavailable || $0.status == .idle })
-                    && !rateLimits.isFetching
-                    && providers.allSatisfy({ $0.session == nil && $0.weekly == nil && $0.monthly == nil && $0.fableWeekly == nil }) {
+                if providers.isEmpty && unsupportedAgents.isEmpty {
                     emptyState
-                } else if let expanded = expandedProvider,
-                          let limits = providers.first(where: { $0.provider == expanded }) {
-                    ProviderDetailPanel(
-                        limits: limits,
-                        now: now,
-                        isFetching: rateLimits.isFetching,
-                        onBack: {
-                            withAnimation(.smooth(duration: 0.22)) {
-                                expandedProvider = nil
-                            }
-                        },
-                        onSignIn: {
-                            ProviderAuthService.beginSignIn(for: limits.provider)
-                        },
-                        onRefresh: {
-                            Task { await rateLimits.refresh(force: true) }
-                        }
-                    )
-                    .frame(width: geo.size.width, height: geo.size.height)
                 } else {
                     compactListWithMascot(providers: providers, size: geo.size)
                 }
@@ -51,36 +30,36 @@ struct UsageTabView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .id(language.revision)
         .onAppear {
-            DispatchQueue.main.async {
-                rateLimits.usageUIActive = true
-                Task { await rateLimits.refresh(force: false) }
-            }
+            agents.start(scanImmediately: agents.result == nil)
+            now = Date()
+            rateLimits.setUsageVisible(true, viewID: viewID)
         }
         .onDisappear {
-            rateLimits.usageUIActive = false
-            expandedProvider = nil
+            rateLimits.setUsageVisible(false, viewID: viewID)
         }
-        .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { date in
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { date in
             now = date
         }
     }
 
     // MARK: - Data
 
+    private var unsupportedAgents: [DetectedAgent] {
+        agents.installedAgents.filter {
+            selectedIDs.contains($0.id.rawValue) && UsageAgentSelection.provider(for: $0.id) == nil
+        }
+    }
+
     private var displayProviders: [ProviderRateLimits] {
-        let order: [UsageProviderID] = [.claude, .codex, .grok]
-        return order.map { id in
-            if let existing = rateLimits.state.visibleProviders.first(where: { $0.provider == id }) {
-                return existing
-            }
-            if let any = rateLimits.state.allProviders.first(where: { $0.provider == id }) {
-                return any
-            }
-            return .placeholder(
-                provider: id,
-                status: rateLimits.isFetching ? .fetching : .unavailable,
-                error: rateLimits.isFetching ? nil : L("Not signed in")
-            )
+        let order = UsageAgentSelection.providerIDs(selectedIDs)
+        let installed = agents.installedAgents.compactMap { UsageAgentSelection.provider(for: $0.id) }
+        return order.flatMap { id -> [ProviderRateLimits] in
+            let matches = rateLimits.state[id]
+            guard installed.contains(id) || matches.contains(where: {
+                $0.hasUsableWindows || $0.account != nil || $0.status == .partial
+            }) else { return [] }
+            if !matches.isEmpty { return matches.map { $0.presenting(at: now) } }
+            return [.placeholder(provider: id, status: rateLimits.isFetching ? .fetching : .unavailable)]
         }
     }
 
@@ -96,103 +75,83 @@ struct UsageTabView: View {
             UsageMascotView(side: mascotSide)
                 .padding(.leading, sidePad)
 
-            VStack(spacing: 0) {
-                HStack {
-                    Spacer(minLength: 0)
-                    // Orca status-bar RefreshCw control (size 11 + spin while fetching)
-                    UsageRefreshButton(isRefreshing: rateLimits.isFetching) {
-                        Task { await rateLimits.refresh(force: true) }
+            ScrollView(.vertical, showsIndicators: true) {
+                LazyVStack(spacing: 4) {
+                    ForEach(providers) { limits in
+                        compactRow(limits)
                     }
-                }
-                .padding(.trailing, 4)
-                .padding(.top, 2)
-
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 4) {
-                        ForEach(providers) { limits in
-                            Button {
-                                withAnimation(.smooth(duration: 0.22)) {
-                                    expandedProvider = limits.provider
-                                }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    CompactProviderChip(
-                                        limits: limits,
-                                        now: now,
-                                        isFetching: rateLimits.isFetching && limits.status == .fetching
-                                    )
-                                    Spacer(minLength: 0)
-                                    Image(systemName: "chevron.right")
-                                        .font(.notch(size: 10, weight: .semibold))
-                                        .foregroundStyle(.secondary.opacity(0.55))
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 8)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(Color.white.opacity(0.05))
-                                )
-                                .contentShape(Rectangle())
+                    ForEach(unsupportedAgents) { agent in
+                        usageRow {
+                            AgentCatalogIcon(agentID: agent.id, size: 18)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(agent.label).font(.notch(size: 12, weight: .medium))
+                                Text(L(UsageAgentSelection.unsupportedLabel))
+                                    .font(.notch(size: 10)).foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
+                            Spacer()
+                            desktopButton(agent: agent.id, rowID: agent.id.rawValue, account: nil)
                         }
                     }
-                    .padding(.trailing, sidePad)
-                    .padding(.bottom, 8)
                 }
+                .padding(.trailing, sidePad)
+                .padding(.bottom, 8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(width: size.width, height: size.height, alignment: .leading)
     }
 
+    private func compactRow(_ limits: ProviderRateLimits) -> some View {
+        usageRow {
+            CompactProviderChip(limits: limits, now: now,
+                                isFetching: rateLimits.isFetching && limits.status == .fetching)
+            if let agent = TuiAgentID(rawValue: limits.provider.rawValue) {
+                desktopButton(agent: agent, rowID: limits.id, account: limits.account)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func desktopButton(agent: TuiAgentID, rowID: String, account: UsageAccount?) -> some View {
+        if let desktop = UsageDesktopApp.registered[agent] {
+            UsageOpenButton(
+                rowID: rowID,
+                agentName: AgentCatalog.label(for: agent),
+                account: account,
+                desktop: desktop,
+                app: agents.desktopURL(for: agent)
+            )
+            .fixedSize()
+        }
+    }
+
+    private func usageRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 10, content: content)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.05)))
+    }
+
     private var emptyState: some View {
         VStack(spacing: 8) {
-            if rateLimits.isFetching {
+            if !selectedIDs.isEmpty && (agents.isScanning || rateLimits.isFetching) {
                 ProgressView().controlSize(.small)
-                Text(L("Loading usage…"))
-                    .font(.notch(size: 11))
-                    .foregroundStyle(.secondary)
+                Text(L("Loading usage…")).foregroundStyle(.secondary)
             } else {
-                HStack(spacing: 10) {
-                    ProviderIconView(provider: .claude, size: 16)
-                    ProviderIconView(provider: .codex, size: 16)
-                    ProviderIconView(provider: .grok, size: 16)
-                }
-                Text(L("No subscription usage yet"))
+                Text(L("Select detected agents in Usage settings"))
                     .font(.notch(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.9))
-                Text(L("Sign in to Claude, Codex, or Grok CLI. Manage agents in Settings → Usage."))
-                    .font(.notch(size: 10))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                HStack(spacing: 8) {
-                    ForEach([UsageProviderID.claude, .codex, .grok], id: \.rawValue) { provider in
-                        Button {
-                            ProviderAuthService.beginSignIn(for: provider)
-                        } label: {
-                            HStack(spacing: 4) {
-                                ProviderIconView(provider: provider, size: 11)
-                                Text(provider.displayName)
-                                    .font(.notch(size: 10, weight: .semibold))
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(Color.white.opacity(0.12)))
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.white.opacity(0.9))
-                    }
+                Button(L("Usage settings")) {
+                    SettingsWindowController.shared.showUsageSettings()
                 }
+                .buttonStyle(.plain)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-// MARK: - Left mascot (square, rounded like Orca)
+// MARK: - Left mascot (rounded square)
 
 struct UsageMascotView: View {
     var side: CGFloat = 72
@@ -225,7 +184,7 @@ struct UsageMascotView: View {
     }
 }
 
-// MARK: - Compact chip (Orca status bar / Image #1)
+// MARK: - Compact chip
 
 /// [icon] [miniBar] 0% used 5h · 50% used 1d 23h · 84% used Fable
 struct CompactProviderChip: View {
@@ -234,52 +193,67 @@ struct CompactProviderChip: View {
     var isFetching: Bool = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            ProviderIconView(provider: limits.provider, size: 13)
-                .frame(width: 14, height: 14)
-
-            if limits.status == .idle || (limits.status == .fetching && chips.isEmpty) {
-                Text("···")
-                    .font(.notch(size: 11))
-                    .foregroundStyle(.secondary)
-            } else if limits.status == .unavailable && chips.isEmpty {
-                Text("--")
-                    .font(.notch(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary.opacity(0.55))
-            } else if chips.isEmpty && limits.status == .error {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.notch(size: 10))
-                    .foregroundStyle(.secondary)
-            } else {
-                // Mini-bar for primary window of ANY provider (session → weekly → monthly → fable)
-                if let primary = primaryWindow {
-                    CompactMiniBar(usedPercent: primary.usedPercent)
-                }
-                ForEach(Array(chips.enumerated()), id: \.offset) { index, chip in
-                    if index > 0 {
-                        Text("·")
-                            .font(.notch(size: 11))
-                            .foregroundStyle(.secondary.opacity(0.7))
-                    }
-                    Text(chip)
-                        .font(.notch(size: 11, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.9))
+        HStack(spacing: 9) {
+            ProviderIconView(provider: limits.provider, size: 17)
+                .frame(width: 18, height: 18)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 5) {
+                    Text(limits.account?.label ?? limits.provider.displayName)
+                        .font(.notch(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.95))
                         .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(limits.account?.label ?? limits.provider.displayName)
+                    if limits.account?.isActive == true {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.notch(size: 10))
+                            .foregroundStyle(.green)
+                            .help(L("Active account"))
+                            .accessibilityLabel(L("Active account"))
+                    }
                 }
-                if limits.status == .error {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.notch(size: 9))
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 5) {
+                    if limits.status == .fetching || limits.status == .idle {
+                        Text(L("Updating…"))
+                            .foregroundStyle(.secondary)
+                    } else if limits.status == .partial {
+                        Text(partialUsageLabel)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .help(L("The provider did not report a usage percentage."))
+                    } else if chips.isEmpty {
+                        Text(L(limits.error ?? "Unavailable"))
+                            .foregroundStyle(limits.status == .error ? .orange : .secondary)
+                            .lineLimit(1)
+                    } else {
+                        if let primary = primaryWindow {
+                            CompactMiniBar(usedPercent: primary.usedPercent)
+                        }
+                        Text(chips.joined(separator: "  ·  "))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1)
+                    }
                 }
+                .font(.notch(size: 10, weight: .medium).monospacedDigit())
             }
         }
         .opacity(isFetching ? 0.85 : 1)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var partialUsageLabel: String {
+        if let reset = limits.billingResetAt, Double(reset) > now.timeIntervalSince1970 * 1000 {
+            let date = Date(timeIntervalSince1970: Double(reset) / 1000)
+            let locale = Locale(identifier: Defaults[.appLanguage].localizationCode)
+            let day = date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
+            return String(format: L("Connected · resets %@"), day)
+        }
+        return L("Connected · usage not reported")
+    }
+
     /// First available window drives the mini progress bar (all providers).
     private var primaryWindow: RateLimitWindow? {
-        limits.session ?? limits.weekly ?? limits.monthly ?? limits.fableWeekly
+        limits.session ?? limits.weekly ?? limits.monthly ?? limits.fableWeekly ?? limits.buckets?.first?.asWindow
     }
 
     private var chips: [String] {
@@ -299,6 +273,9 @@ struct CompactProviderChip: View {
         if let monthly = limits.monthly {
             let label = OrcaUsageFormatting.chipLabel(for: monthly, now: now, fable: false)
             out.append(OrcaUsageFormatting.percentUsedLabel(monthly.usedPercent, suffix: label))
+        }
+        if out.isEmpty, let bucket = limits.buckets?.first {
+            out.append(OrcaUsageFormatting.percentUsedLabel(bucket.usedPercent, suffix: bucket.name))
         }
         return out
     }
@@ -320,268 +297,7 @@ struct CompactMiniBar: View {
     }
 }
 
-// MARK: - Detail panel (Orca ProviderPanel / Image #2)
-
-struct ProviderDetailPanel: View {
-    let limits: ProviderRateLimits
-    var now: Date
-    var isFetching: Bool
-    var onBack: () -> Void
-    var onSignIn: () -> Void
-    var onRefresh: () -> Void
-
-    var body: some View {
-        GeometryReader { geo in
-            // Match compact Usage list metrics (mascot + provider cards).
-            let sidePad: CGFloat = 10
-            let gap: CGFloat = 10
-            let logoSide = min(max(geo.size.height - 16, 56), 120)
-
-            HStack(alignment: .center, spacing: gap) {
-                // Left: large square logo (UsageMascotView language)
-                ProviderDetailLogoSquare(provider: limits.provider, side: logoSide)
-                    .padding(.leading, sidePad)
-
-                VStack(spacing: 0) {
-                    // Top chrome — same as compact list (refresh top-right) + back
-                    HStack(spacing: 8) {
-                        Button(action: onBack) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chevron.left")
-                                    .font(.notch(size: 11, weight: .semibold))
-                                Text(L("Back"))
-                                    .font(.notch(size: 11, weight: .medium))
-                            }
-                            .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-
-                        Spacer(minLength: 0)
-
-                        UsageRefreshButton(isRefreshing: isFetching, action: onRefresh)
-                    }
-                    .padding(.trailing, 4)
-                    .padding(.top, 2)
-
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            // Title row — same type scale as compact chips
-                            HStack(spacing: 6) {
-                                Text(limits.provider.displayName)
-                                    .font(.notch(size: 12, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.9))
-                                    .lineLimit(1)
-                                Spacer(minLength: 0)
-                                Text(updatedText)
-                                    .font(.notch(size: 10))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-
-                            if limits.status == .unavailable
-                                || (limits.status == .error && sections.isEmpty) {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text(limits.error ?? L("Unavailable"))
-                                        .font(.notch(size: 11))
-                                        .foregroundStyle(.secondary)
-                                    Button(action: onSignIn) {
-                                        HStack(spacing: 4) {
-                                            ProviderIconView(provider: limits.provider, size: 11)
-                                            Text(L("Sign in"))
-                                                .font(.notch(size: 10, weight: .semibold))
-                                        }
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(Capsule().fill(Color.white.opacity(0.12)))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .foregroundStyle(.white.opacity(0.9))
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                            } else {
-                                // Same card stack as compact provider list
-                                ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
-                                    DetailUsageRow(
-                                        label: section.label,
-                                        window: section.window,
-                                        now: now
-                                    )
-                                }
-                            }
-
-                            // Footer actions — list rows (project chrome), not pills
-                            VStack(alignment: .leading, spacing: 0) {
-                                Divider().overlay(Color.white.opacity(0.08))
-                                    .padding(.top, 4)
-                                detailRowButton(
-                                    title: "\(limits.provider.displayName) \(L("Account"))",
-                                    systemImage: nil
-                                ) {
-                                    ProviderAuthService.openAccountPage(for: limits.provider)
-                                }
-                                detailRowButton(
-                                    title: L("Sign in / re-auth"),
-                                    systemImage: "person.badge.key"
-                                ) {
-                                    onSignIn()
-                                }
-                            }
-                        }
-                        .padding(.trailing, sidePad)
-                        .padding(.bottom, 8)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var updatedText: String {
-        if limits.status == .fetching {
-            return L("Updating…")
-        }
-        let date = Date(timeIntervalSince1970: TimeInterval(limits.updatedAt) / 1000)
-        let seconds = now.timeIntervalSince(date)
-        if seconds < 45 { return L("Updated just now") }
-        if seconds < 3600 {
-            return String(format: L("Updated %dm ago"), Int(seconds / 60))
-        }
-        if seconds < 86_400 {
-            return String(format: L("Updated %dh ago"), Int(seconds / 3600))
-        }
-        return L("Updated earlier")
-    }
-
-    private var sections: [(label: String, window: RateLimitWindow)] {
-        var out: [(String, RateLimitWindow)] = []
-        if let s = limits.session { out.append((L("Session"), s)) }
-        if let w = limits.weekly { out.append((L("Weekly"), w)) }
-        if let f = limits.fableWeekly { out.append((L("Fable"), f)) }
-        if let m = limits.monthly { out.append((L("Monthly"), m)) }
-        return out
-    }
-
-    private func detailRowButton(title: String, systemImage: String?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(.notch(size: 11))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 14)
-                }
-                Text(title)
-                    .font(.notch(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.notch(size: 10, weight: .semibold))
-                    .foregroundStyle(.secondary.opacity(0.55))
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.top, 2)
-    }
-}
-
-/// Large square provider mark — same visual language as `UsageMascotView`.
-struct ProviderDetailLogoSquare: View {
-    let provider: UsageProviderID
-    var side: CGFloat = 88
-
-    private var corner: CGFloat { max(6, side * 0.18) }
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .fill(Color.white.opacity(0.08))
-            ProviderIconView(provider: provider, size: side * 0.62)
-        }
-        .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .accessibilityHidden(true)
-    }
-}
-
-/// Compact usage row — same card chrome as compact provider list rows.
-struct DetailUsageRow: View {
-    let label: String
-    let window: RateLimitWindow
-    var now: Date
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(label)
-                .font(.notch(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 54, alignment: .leading)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-
-            // Mini-bar (same height/color language as CompactMiniBar)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.12))
-                    Capsule()
-                        .fill(OrcaUsageFormatting.barColor(usedPercent: window.usedPercent))
-                        .frame(width: max(2, geo.size.width * CGFloat(min(100, max(0, window.usedPercent)) / 100)))
-                }
-            }
-            .frame(height: 6)
-
-            Text(percentText)
-                .font(.notch(size: 11, weight: .medium).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.9))
-                .lineLimit(1)
-
-            if let reset = resetText {
-                Text("·")
-                    .font(.notch(size: 11))
-                    .foregroundStyle(.secondary.opacity(0.7))
-                Text(reset)
-                    .font(.notch(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.9))
-                    .lineLimit(1)
-                    .layoutPriority(1)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white.opacity(0.05))
-        )
-        .contentShape(Rectangle())
-    }
-
-    private var percentText: String {
-        "\(Int(min(100, max(0, window.usedPercent)).rounded()))%"
-    }
-
-    private var resetText: String? {
-        guard let resetsAt = window.resetsAt else { return nil }
-        let ms = Double(resetsAt) - now.timeIntervalSince1970 * 1000
-        let duration = OrcaUsageFormatting.formatResetDuration(ms: ms)
-        return duration
-    }
-}
-
-// MARK: - Formatting (Orca parity)
+// MARK: - Formatting
 
 enum OrcaUsageFormatting {
     static func percentUsedLabel(_ usedPercent: Double, suffix: String) -> String {

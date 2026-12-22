@@ -148,6 +148,9 @@ struct ClipboardHistoryView: View {
                                     performAnimatedAction(item: item, index: index, paste: false)
                                 }
                             )
+                            .accessibilityElement(children: .contain)
+                            .accessibilityAddTraits(index == manager.selectedIndex ? .isSelected : [])
+                            .accessibilityIdentifier("clipboard-card-\(index)")
                             .id(id)
                         }
                     }
@@ -184,9 +187,11 @@ struct ClipboardHistoryView: View {
         var transaction = Transaction()
         transaction.animation = nil
         withTransaction(transaction) {
+            manager.selectFirst()
             proxy.scrollTo(first.persistentModelID, anchor: .leading)
         }
         DispatchQueue.main.async {
+            guard manager.selectedIndex == 0 else { return }
             var deferredTransaction = Transaction()
             deferredTransaction.animation = nil
             withTransaction(deferredTransaction) {
@@ -334,6 +339,7 @@ struct ClipboardHistoryView: View {
         let keepNotchOpen = vm.notchState == .open
         SharingStateManager.shared.endInteraction(keepNotchOpen: keepNotchOpen)
         if keepNotchOpen {
+            if coordinator.currentView == .clipboard { vm.notchWindow?.setNotchKeyFocus(true) }
             // Cancel a hover-close timer that was waiting while Quick Look
             // held the notch open.
             NotificationCenter.default.post(name: .notchInteraction, object: nil)
@@ -344,8 +350,9 @@ struct ClipboardHistoryView: View {
     // MARK: - Keyboard lifecycle
 
     private func activateClipboardSession() {
+        guard vm.notchState == .open, coordinator.currentView == .clipboard else { return }
         setupKeyboard()
-        requestKeyWindow()
+        if !isQuickLookVisible { vm.notchWindow?.setNotchKeyFocus(true) }
     }
 
     private func setupKeyboard() {
@@ -390,16 +397,9 @@ struct ClipboardHistoryView: View {
         closeQuickLook()
     }
 
-    private func requestKeyWindow() {
-        // DynamiteSkyLightWindow handles the single makeKey() synchronously.
-        // Do not scan NSApp.windows here: this path runs on every clipboard
-        // tab activation and used to queue duplicate focus transactions.
-        NotificationCenter.default.post(name: .clipboardTabKeyFocus, object: true)
-    }
 }
 
 extension Notification.Name {
-    static let clipboardTabKeyFocus = Notification.Name("clipboardTabKeyFocus")
     static let clipboardTabDidActivate = Notification.Name("clipboardTabDidActivate")
     static let clipboardRequestCloseQuickLook = Notification.Name("clipboardRequestCloseQuickLook")
     static let clipboardQuickLookDidCloseKeepingNotchOpen = Notification.Name("clipboardQuickLookDidCloseKeepingNotchOpen")

@@ -9,23 +9,16 @@
 "About" = "О программе";
 "Accent color" = "Акцентный цвет";
 "Accessibility access is required to replace the system HUD." = "Для замены HUD нужен доступ Универсального доступа.";
-"Account" = "аккаунт";
-"Account page" = "Страница аккаунта";
 "Add" = "Добавить";
 "Add manually" = "Добавить вручную";
 "Add new visualizer" = "Добавить визуализатор";
-"Additional features" = "Дополнительно";
 "Advanced" = "Дополнительно";
-"Already signed in via Claude CLI? Export Keychain session to a file Pocket can read (no password dialog)." = "Уже вошли через Claude CLI? Экспортирует сессию из Keychain в файл, который Pocket читает (без диалога пароля).";
 "Always show full event titles" = "Всегда показывать полные названия";
 "Always show tabs" = "Всегда показывать вкладки";
-"App icon" = "Иконка приложения";
 "Appearance" = "Оформление";
 "Applies only to the notch. Settings and keyboard shortcuts keep the system font." = "Применяется только к шторке. Окно настроек и сочетания клавиш остаются системным шрифтом.";
 "Auto-scroll to next event" = "Прокрутка к следующему";
 "Automatically switch displays" = "Автопереключение дисплеев";
-"Available icons" = "Доступные иконки";
-"Back" = "Назад";
 "Battery" = "Батарея";
 "Battery Information" = "Батарея";
 "Bolt" = "Молния";
@@ -34,15 +27,14 @@
 "Calendar access is denied. Please enable it in System Settings." = "Нет доступа к Календарю. Включите его в Системных настройках.";
 "Calendars" = "Календари";
 "Cancel" = "Отмена";
-"Change icon" = "Сменить иконку";
+"Move left" = "Сдвинуть влево";
+"Move right" = "Сдвинуть вправо";
 "Change media with horizontal gestures" = "Листать треки горизонтальным жестом";
 "Chart" = "График";
 "Check interval (s)" = "Интервал проверки (с)";
 "Choose any color" = "Выберите цвет";
 "Choose between your system accent color or customize it with your own selection." = "Системный акцентный цвет или свой.";
-"Choose icon" = "Выберите иконку";
 "Choose which service to use when sharing files from the shelf. Click the shelf button to select files, or drag files onto it to share immediately." = "Сервис для отправки файлов с полки. Нажмите кнопку полки или перетащите файлы.";
-"Circle" = "Круг";
 "Clawd (red)" = "Clawd (красный)";
 "Clawd (white)" = "Clawd (белый)";
 "Clear unpinned history" = "Очистить незакреплённые";
@@ -57,7 +49,6 @@
 "Copy" = "Копировать";
 "Copy items on drag" = "Копировать при перетаскивании";
 "Corner radius scaling" = "Скругление при открытии";
-"Could not open Terminal. Run the CLI login command manually." = "Не удалось открыть Terminal. Запустите login-команду CLI вручную.";
 "Currently selected: %@" = "Выбрано: %@";
 "Custom" = "Свой";
 "Custom height" = "Своя высота";
@@ -68,16 +59,15 @@
 "Default" = "По умолчанию";
 "Delete" = "Удалить";
 "Description" = "Описание";
+"Not detected" = "Не обнаружен";
 "Detected agents" = "Обнаруженные агенты";
-"Detection matches Orca: PATH + nvm/volta/fnm/mise/pnpm/bun/Homebrew install dirs. Rescan reloads your login-shell PATH without restarting the app." = "Обнаружение как в Orca: PATH + nvm/volta/fnm/mise/pnpm/bun/Homebrew. Пересканирование обновляет PATH без перезапуска.";
 "Disable" = "Отключить";
 "Download icon style" = "Стиль иконки загрузки";
 "Download indicator style" = "Стиль индикатора загрузки";
 "Download indicators" = "Индикаторы загрузки";
 "Downloads" = "Загрузки";
-"Drag rows to change the order of spaces in the notch. ⌘1–⌘N follow the visible order." = "Перетаскивайте строки, чтобы менять порядок пространств в шторке. ⌘1–⌘N следуют видимому порядку.";
+"Drag cards or use the arrows to reorder tabs. ⌘1–⌘N follow the visible order." = "Перетаскивайте карточки или нажимайте стрелки, чтобы менять порядок вкладок. ⌘1–⌘N следуют порядку видимых вкладок.";
 "Enable blur effect behind album art" = "Размытие за обложкой";
-"Enable boring mirror" = "Зеркало";
 "Enable clipboard history" = "История буфера обмена";
 "Enable gestures" = "Жесты";
 "Enable glowing effect" = "Свечение";
@@ -85,7 +75,6 @@
 "Enable Safari Downloads" = "Загрузки Safari";
 "Enable shelf" = "Включить полку";
 "Enable Space tab" = "Включить вкладку «Пространство»";
-"Enable Usage tab" = "Включить вкладку Usage";
 "Enable window shadow" = "Тень окна";
 "English" = "English";
 "Error" = "Ошибка";
@@ -93,7 +82,6 @@
 "Expanded drag detection area" = "Расширенная зона перетаскивания";
 "Extend hover area" = "Расширить зону наведения";
 "Extensions" = "Расширения";
-"Fable" = "Fable";
 "File" = "Файл";
 "Files dropped on the shelf will be shared via this service" = "Файлы с полки отправляются через этот сервис";
 "Full screen behavior" = "Поведение в полноэкранном режиме";
@@ -117,7 +105,6 @@
 "Hover delay" = "Задержка наведения";
 "HUD style" = "Стиль HUD";
 "HUDs" = "HUD";
-"Idle" = "Ожидание";
 "Ignore" = "Игнор";
 "Ignore clipboard events" = "Игнорировать события буфера";
 "Ignore only next event" = "Игнорировать только следующее";
@@ -126,7 +113,6 @@
 "Installed agents" = "Установленные агенты";
 "Installed extensions" = "Установленные расширения";
 "Language" = "Язык";
-"Last usage refresh" = "Последнее обновление usage";
 "Launch at login" = "Запускать при входе";
 "Loading usage…" = "Загрузка usage…";
 "Made with 🫶🏻 by Dynamite team" = "Сделано с 🫶🏻 Dynamite team";
@@ -136,13 +122,10 @@
 "Match menubar height" = "Как у строки меню";
 "Match real notch height" = "Как у настоящего выреза";
 "Media" = "Медиа";
-"Media controls" = "Управление медиа";
 "Media inactivity timeout" = "Таймаут бездействия медиа";
 "Media playback live activity" = "Live activity воспроизведения";
 "Media Source" = "Источник медиа";
-"Mirror shape" = "Форма зеркала";
 "Monospaced" = "Моноширинный";
-"Monthly" = "Месяц";
 "Moon" = "Луна";
 "Music Source" = "Источник музыки";
 "Never hide" = "Не скрывать";
@@ -153,7 +136,6 @@
 "No extension installed" = "Нет расширений";
 "No subscription usage yet" = "Пока нет данных о usage";
 "Not found" = "Не найден";
-"Not signed in" = "Не выполнен вход";
 "Notch behavior" = "Поведение шторки";
 "Notch font" = "Шрифт шторки";
 "Notch height on non-notch displays" = "Высота на дисплеях без выреза";
@@ -175,7 +157,6 @@
 "Paste on single click" = "Вставлять по одному клику";
 "Percentage" = "Процент";
 "Pick a Color" = "Выбрать цвет";
-"Pick an icon per space in the list above. Mascot (red) and Mascot (white) are custom assets." = "Выберите иконку для каждого пространства в списке выше. Mascot (red) и Mascot (white) — свои ассеты.";
 "Pin" = "Закрепить";
 "Player tinting" = "Оттенок плеера";
 "Preferred display" = "Предпочтительный дисплей";
@@ -183,12 +164,8 @@
 "Progress bar style" = "Стиль индикатора";
 "Quick Share" = "Быстрая отправка";
 "Quick Share Service" = "Сервис быстрой отправки";
-"Quit app" = "Выйти";
-"Re-authenticate" = "Войти снова";
-"Refresh rate limits" = "Обновить лимиты";
-"Refresh usage data" = "Обновить данные usage";
-"Refresh usage now" = "Обновить usage сейчас";
-"Refreshing…" = "Обновление…";
+"Close" = "Закрыть";
+"Quit" = "Завершить";
 "Release name" = "Название релиза";
 "Remember last tab" = "Запоминать последнюю вкладку";
 "Reminder access is denied. Please enable it in System Settings." = "Нет доступа к Напоминаниям. Включите в Системных настройках.";
@@ -198,7 +175,7 @@
 "Replaces the standard macOS volume, display brightness, and keyboard brightness HUDs with a custom design." = "Заменяет стандартные HUD громкости и яркости macOS.";
 "Request Accessibility" = "Запросить Универсальный доступ";
 "Rescan agents" = "Пересканировать агентов";
-"Reset spaces to defaults" = "Сбросить пространства";
+"Reset tab order" = "Сбросить порядок вкладок";
 "Resets in" = "Сброс через";
 "Resets now" = "Сброс сейчас";
 "Restart" = "Перезапустить";
@@ -206,7 +183,6 @@
 "selected" = "выбрано";
 "Selected animation" = "Выбранная анимация";
 "Serif" = "С засечками";
-"Session" = "Сессия";
 "Shelf" = "Полка";
 "Shell PATH hydration failed — using install-dir fallback." = "Не удалось подтянуть PATH из shell — fallback по install-dir.";
 "Shell PATH hydration failed — using install-dir fallback. (" = "Не удалось подтянуть PATH из shell — fallback по install-dir. (";
@@ -214,10 +190,8 @@
 "Show battery indicator" = "Индикатор батареи";
 "Show battery percentage" = "Процент заряда";
 "Show calendar" = "Календарь";
-"Show cool face animation while inactive" = "Анимация лица в простое";
 "Show download progress" = "Прогресс загрузки";
 "Show HUD in open notch" = "HUD в открытой шторке";
-"Show lyrics below artist name" = "Текст песни под исполнителем";
 "Show menu bar icon" = "Иконка в строке меню";
 "Show music live activity" = "Показывать music live activity";
 "Show notch on lock screen" = "Шторка на экране блокировки";
@@ -227,33 +201,20 @@
 "Show power status notifications" = "Уведомления о питании";
 "Show settings icon in notch" = "Иконка настроек в шторке";
 "Show sneak peek on playback changes" = "Sneak peek при смене трека";
-"Shows subscription usage (Claude, Codex, Grok) in the notch. Agents installed on this Mac are detected automatically." = "Показывает расходы и лимиты подписок (Claude, Codex, Grok) в шторке. Установленные агенты определяются автоматически.";
-"Shows subscription usage (Claude, Codex, Grok) in the notch. Agents installed on this Mac are detected automatically. Order and icon: Settings → Spaces." = "Показывает usage подписок (Claude, Codex, Grok) в шторке. Установленные агенты определяются автоматически. Порядок и иконки: Настройки → Пространства.";
-"Sign in" = "Войти";
-"Sign in / re-auth" = "Войти / обновить сессию";
-"Sign in opens Terminal with the provider CLI (claude auth login / codex login / grok login). Pocket does not read the Keychain; after login, usage refreshes from local session files." = "«Войти» открывает Terminal с CLI провайдера (claude auth login / codex login / grok login). Pocket не читает связку ключей; после логина usage берётся из локальных session-файлов.";
-"Sign in opens Terminal with the provider CLI. For Claude, Terminal also exports the session to a local file (Pocket never shows a Keychain password dialog). If you already signed in, use Sync Claude session, then Refresh usage." = "«Войти» открывает Terminal с CLI. Для Claude Terminal также экспортирует сессию в локальный файл (Pocket не показывает диалог Keychain). Если уже вошли — «Синхронизировать Claude», затем обновите usage.";
-"Sign in to Claude, Codex, or Grok CLI. Manage agents in Settings → Space." = "Войдите в Claude, Codex или Grok CLI. Агенты — в Настройках → Пространство.";
 "Sign in to Claude, Codex, or Grok CLI. Manage agents in Settings → Usage." = "Войдите в Claude, Codex или Grok CLI. Агенты — в Настройках → Лимиты.";
 "Slider color" = "Цвет слайдера";
 "Sneak Peek shows the media title and artist under the notch for a few seconds." = "Sneak Peek кратко показывает трек и исполнителя под шторкой.";
 "Sneak Peek Style" = "Стиль Sneak Peek";
 "Space" = "Пространство";
-"Space / Usage" = "Пространство / Usage";
 "Spaces" = "Пространства";
 "Sparkles" = "Искры";
 "Speed" = "Скорость";
 "Speedometer" = "Спидометр";
-"Square" = "Квадрат";
 "Star" = "Звезда";
-"Subscription usage" = "Usage подписок";
 "Sun" = "Солнце";
-"Sync Claude session" = "Синхронизировать Claude";
 "System" = "Система";
 "System features" = "Системные функции";
 "Terminal" = "Терминал";
-"Terminal opened for sign-in. Usage refreshes automatically when login finishes." = "Terminal открыт для входа. Usage обновится автоматически после логина.";
-"Terminal opened to export Claude session. Return here after it says Done." = "Terminal открыт для экспорта сессии Claude. Вернитесь сюда, когда увидите Done.";
 "Tint progress bar with accent color" = "Акцентный цвет прогресса";
 "Toggle Notch Open:" = "Открыть/закрыть шторку:";
 "Toggle Sneak Peek:" = "Переключить Sneak Peek:";
@@ -262,19 +223,13 @@
 "Unavailable" = "Недоступно";
 "Uninstall" = "Удалить";
 "Unpin" = "Открепить";
-"Updated %dh ago" = "Обновлено %d ч назад";
-"Updated %dm ago" = "Обновлено %d мин назад";
-"Updated earlier" = "Обновлено ранее";
-"Updated just now" = "Обновлено только что";
 "Updating…" = "Обновление…";
 "Upgrade to Pro" = "Перейти на Pro";
 "Usage" = "Лимиты";
-"Usage is read from local CLI sessions (Claude OAuth / ~/.claude, Codex ~/.codex/auth.json, Grok ~/.grok/auth.json). No extra login is stored by Pocket." = "Usage читается из локальных CLI-сессий (Claude OAuth / ~/.claude, Codex ~/.codex/auth.json, Grok ~/.grok/auth.json). Pocket не хранит отдельный логин.";
 "Use music visualizer spectrogram" = "Спектрограмма-визуализатор";
 "Using System Accent" = "Системный акцент";
 "Version" = "Версия";
 "Version info" = "О версии";
-"Weekly" = "Неделя";
 "Welcome window" = "Окно приветствия";
 "When “Paste on single click” is off, click only copies; Enter and double-click still paste. History is stored in Application Support/Dynamite/ClipboardHistory.sqlite" = "Если выключено — клик только копирует; Enter и двойной клик всё равно вставляют. История: Application Support/Dynamite/ClipboardHistory.sqlite";
 "Whitelist uses the ignored-apps list as an allow list. “Ignore only next event” turns off ignore after one skipped copy." = "Whitelist использует список приложений как разрешённые. «Только следующее» отключает игнор после одного пропуска.";
@@ -287,8 +242,68 @@
 "…" = "…";
 "Search fonts" = "Поиск шрифтов";
 "Selected font is not installed. Falling back to System." = "Выбранный шрифт не установлен. Используется системный.";
-"Browser opened for sign-in. Usage refreshes automatically when login finishes." = "Браузер открыт для входа. Usage обновится автоматически после логина.";
-"Could not open the browser. Open the provider login page manually." = "Не удалось открыть браузер. Откройте страницу входа провайдера вручную.";
-"Exporting Claude session in the background. Return here after a few seconds." = "Сессия Claude экспортируется в фоне. Вернитесь через несколько секунд.";
-"Could not start credential export. Try Sign in again." = "Не удалось начать экспорт. Попробуйте Sign in ещё раз.";
-"Sign in opens the browser for the provider. Session files are updated in the background so Pocket can read usage (no Keychain password dialog). If you already signed in via CLI, use Sync Claude session, then Refresh usage." = "«Войти» открывает браузер провайдера. Session-файлы обновляются в фоне, чтобы Pocket мог читать usage (без диалога Keychain). Если уже вошли через CLI — «Синхронизировать Claude», затем обновите usage.";
+
+/* Usage sources and setup */
+"Usage settings" = "Настройки лимитов";
+"Waiting for a recent response in Claude Code" = "Ждём свежего ответа в Claude Code";
+"Claude Code did not report subscription limits for this session" = "Claude Code не сообщил лимиты для этой сессии";
+"Waiting for updated usage after reset" = "Ждём обновления после сброса лимита";
+"Sign in to Codex with a ChatGPT subscription" = "Войдите в Codex с подпиской ChatGPT";
+"Codex CLI could not read limits" = "Codex CLI не смог получить лимиты";
+"Codex did not report a usage window" = "Codex не сообщил периоды и расход";
+"Open Codex to renew the active session" = "Откройте Codex, чтобы обновить сессию";
+"Codex CLI is required for the configured credential store" = "Для выбранного хранилища сессии нужен Codex CLI";
+"Codex CLI is required for the active login method" = "Для текущего способа входа нужен Codex CLI";
+"Codex account changed. Refresh to read the active account." = "Аккаунт Codex изменился. Обновите лимиты.";
+"Sign in with grok login" = "Войдите в Grok через grok login";
+"Open Grok to select an active account" = "Откройте Grok и выберите аккаунт";
+"Open Grok to renew the active session" = "Откройте Grok, чтобы обновить сессию";
+"The provider did not report a usage percentage." = "Провайдер не сообщил процент расхода.";
+"Could not start sign-in" = "Не удалось запустить вход";
+"Connected · resets %@" = "Подключён · сброс %@";
+"Connected · usage not reported" = "Подключён · расход не указан";
+"Grok did not report a usage window" = "Grok не сообщил периоды и расход";
+
+/* Settings navigation and multi-account usage */
+"Widgets" = "Виджеты";
+"Tab order" = "Порядок вкладок";
+"Settings section" = "Раздел настроек";
+"Style" = "Стиль";
+"Window" = "Окно";
+"Available agents" = "Другие агенты";
+"Active account" = "Активный аккаунт";
+
+"System language" = "Язык системы";
+"Expanded" = "Развёрнуто";
+"Collapsed" = "Свёрнуто";
+"The saved Codex account is unavailable" = "Сохранённый аккаунт Codex недоступен";
+
+"Open" = "Открыть";
+"Open failed" = "Ошибка открытия";
+"Opening…" = "Открываю…";
+"Not installed" = "Не установлено";
+"Open Claude with its current desktop account" = "Открыть Claude с текущим аккаунтом приложения";
+
+"Accounts" = "Аккаунты";
+"Agent visibility" = "Отображение агентов";
+
+
+"In notch" = "В шторке";
+
+"Not added" = "Не добавлен";
+
+"Installed · limits unavailable" = "Установлен · лимиты недоступны";
+
+"Select detected agents in Usage settings" = "Выберите обнаруженных агентов в настройках лимитов";
+
+"Select an agent" = "Выберите агента";
+
+"No accounts detected" = "Аккаунты не обнаружены";
+
+"Active" = "Активный";
+
+"Add account" = "Добавить аккаунт";
+
+"Could not start Codex login" = "Не удалось запустить вход в Codex";
+
+"Account details unavailable" = "Данные аккаунта недоступны";

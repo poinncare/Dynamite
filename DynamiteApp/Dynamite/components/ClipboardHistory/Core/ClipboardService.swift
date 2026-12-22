@@ -122,7 +122,7 @@ final class ClipboardService {
 
     /// Synthesize Cmd+V into the previously frontmost application.
     func paste() {
-        // On first paste without AX trust, prompt the user (Maccy-style Accessibility).
+        // On first paste without AX trust, prompt the user.
         if !ClipboardAccessibility.isTrusted {
             ClipboardAccessibility.requestIfNeeded()
         }

@@ -9,6 +9,8 @@ import Foundation
 
 /// The protocol that this service will vend as its API. This protocol will also need to be visible to the process hosting the service.
 @objc protocol DynamiteXPCHelperProtocol {
+    func addCodexAccount(with reply: @escaping (Bool) -> Void)
+    func openCodex(_ profileID: String, providerID: String, with reply: @escaping (Bool) -> Void)
     func isAccessibilityAuthorized(with reply: @escaping (Bool) -> Void)
     func requestAccessibilityAuthorization()
     func ensureAccessibilityAuthorization(_ promptIfNeeded: Bool, with reply: @escaping (Bool) -> Void)

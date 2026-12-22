@@ -10,6 +10,7 @@ import AppKit
 import Carbon.HIToolbox
 import Defaults
 import SwiftUI
+import QuickLookUI
 
 @MainActor
 final class ClipboardKeyboardMonitor: ObservableObject {
@@ -98,6 +99,12 @@ final class ClipboardKeyboardMonitor: ObservableObject {
     }
 
     private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
+        // Local monitors also receive Settings, search and field-editor events.
+        guard let window = event.window ?? NSApp.keyWindow,
+              window is DynamiteSkyLightWindow || window is QLPreviewPanel else { return event }
+        if let editor = window.firstResponder as? NSTextView, editor.isEditable { return event }
+
+        let clipboardActive = clipboardHandlersEnabled && BoringViewCoordinator.shared.currentView == .clipboard
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             .subtracting([.capsLock, .numericPad, .function])
         let keyCode = Int(event.keyCode)
@@ -119,20 +126,14 @@ final class ClipboardKeyboardMonitor: ObservableObject {
         }
 
         // ── Notch-wide: ⌘1–N switch tabs by *visible* spaces order ──
-        // ── Notch-wide: ⌘, toggle Settings (layout-independent key code) ──
         if hasCmd, !hasShift, !hasOpt, !hasCtrl {
-            // kVK_ANSI_Comma — same physical key on any layout
-            if keyCode == kVK_ANSI_Comma {
-                toggleSettingsWindow()
-                return nil
-            }
             let maxN = max(visibleTabOrder.count, 1)
             if let digit = digitFromKeyCode(UInt16(keyCode)), (1...maxN).contains(digit) {
                 selectTab(index: digit - 1)
                 return nil
             }
             // Clipboard-only: ⌘C
-            if clipboardHandlersEnabled, keyCode == kVK_ANSI_C {
+            if clipboardActive, keyCode == kVK_ANSI_C {
                 onCopy?()
                 return nil
             }
@@ -142,7 +143,7 @@ final class ClipboardKeyboardMonitor: ObservableObject {
 
         // Escape — clipboard handler may dismiss Quick Look; else close notch via callback or default
         if keyCode == kVK_Escape {
-            if clipboardHandlersEnabled, let onEscape {
+            if clipboardActive, let onEscape {
                 onEscape()
                 return nil
             }
@@ -152,7 +153,7 @@ final class ClipboardKeyboardMonitor: ObservableObject {
         }
 
         // ── Clipboard-only handlers below ──
-        guard clipboardHandlersEnabled else {
+        guard clipboardActive else {
             return event
         }
 
@@ -165,6 +166,7 @@ final class ClipboardKeyboardMonitor: ObservableObject {
         }
 
         if keyCode == kVK_Return || keyCode == kVK_ANSI_KeypadEnter {
+            guard !event.isARepeat else { return nil }
             onEnter?()
             return nil
         }
@@ -227,19 +229,6 @@ final class ClipboardKeyboardMonitor: ObservableObject {
     private func closeNotchIfOpen() {
         // Prefer first open view model via coordinator-facing close if possible
         NotificationCenter.default.post(name: .notchRequestClose, object: nil)
-    }
-
-    /// ⌘, — open Settings if closed, close if already key. Works on any layout
-    /// because we match kVK_ANSI_Comma, not characters.
-    private func toggleSettingsWindow() {
-        let controller = SettingsWindowController.shared
-        if let window = controller.window, window.isVisible {
-            window.close()
-        } else {
-            DispatchQueue.main.async {
-                controller.showWindow()
-            }
-        }
     }
 
     // MARK: - Key maps

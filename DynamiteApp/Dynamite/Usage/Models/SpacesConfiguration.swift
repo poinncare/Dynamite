@@ -1,6 +1,6 @@
 //
 //  SpacesConfiguration.swift
-//  Dynamite — ordered notch “spaces” (tabs) with configurable icons.
+//  Dynamite — ordered notch “spaces” (tabs) with persisted icons.
 //
 //  ⌘N always maps to the N-th *visible* space in the current order
 //  (not a fixed Home=1 / Shelf=2 mapping).
@@ -158,7 +158,7 @@ enum SpaceKind: String, Codable, CaseIterable, Identifiable, Defaults.Serializab
         case .home: return true
         case .shelf: return Defaults[.boringShelf]
         case .clipboard: return Defaults[.clipboardEnabled]
-        case .usage: return Defaults[.usageTabEnabled]
+        case .usage: return true
         }
     }
 }
@@ -172,10 +172,10 @@ struct SpaceConfigEntry: Codable, Equatable, Identifiable, Defaults.Serializable
     var id: String { kind.rawValue }
 
     static let defaults: [SpaceConfigEntry] = [
-        .init(kind: .home, icon: .house),
-        .init(kind: .shelf, icon: .tray),
+        .init(kind: .usage, icon: .mascotWhite),
         .init(kind: .clipboard, icon: .clipboard),
-        .init(kind: .usage, icon: .mascotWhite)
+        .init(kind: .shelf, icon: .tray),
+        .init(kind: .home, icon: .house)
     ]
 }
 
@@ -228,12 +228,6 @@ final class SpacesStore: ObservableObject {
         entries.first(where: { $0.kind == kind })?.icon ?? kind.defaultIcon
     }
 
-    func setIcon(_ icon: SpaceIconKind, for kind: SpaceKind) {
-        guard let idx = entries.firstIndex(where: { $0.kind == kind }) else { return }
-        entries[idx].icon = icon
-        persist()
-    }
-
     func move(fromOffsets: IndexSet, toOffset: Int) {
         entries.move(fromOffsets: fromOffsets, toOffset: toOffset)
         persist()
@@ -270,8 +264,10 @@ final class SpacesStore: ObservableObject {
         persist()
     }
 
-    func resetToDefaults() {
-        entries = SpaceConfigEntry.defaults
+    func resetOrder() {
+        entries = SpaceConfigEntry.defaults.map { entry in
+            SpaceConfigEntry(kind: entry.kind, icon: icon(for: entry.kind))
+        }
         persist()
     }
 
@@ -303,6 +299,7 @@ struct SpaceIconView: View {
     var size: CGFloat = 14
     /// Active tab (selected space) vs inactive — drives white Clawd tint.
     var selected: Bool = true
+    var tint: Color? = nil
 
     var body: some View {
         Group {
@@ -320,7 +317,7 @@ struct SpaceIconView: View {
         }
         .frame(width: size, height: size)
         // Same inactive treatment as SF Symbol tabs (parent .gray + slight fade).
-        .opacity(selected ? 1 : 0.55)
+        .opacity(tint != nil || selected ? 1 : 0.55)
     }
 
     @ViewBuilder
@@ -332,17 +329,17 @@ struct SpaceIconView: View {
                 .resizable()
                 .interpolation(.high)
                 .aspectRatio(contentMode: .fit)
-                .colorMultiply(icon.isWhiteClawd
+                .colorMultiply(tint ?? (icon.isWhiteClawd
                                ? (selected ? Color.white : Color.gray)
-                               : Color.white)
+                               : Color.white))
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: max(2, size * 0.22), style: .continuous))
         } else {
             Image(systemName: "face.smiling")
                 .font(.system(size: size * 0.85))
-                .foregroundStyle(icon == .mascotRed
+                .foregroundStyle(tint ?? (icon == .mascotRed
                                  ? Color(red: 1, green: 0.35, blue: 0.3)
-                                 : (selected ? Color.white : Color.gray))
+                                 : (selected ? Color.white : Color.gray)))
                 .frame(width: size, height: size)
         }
     }

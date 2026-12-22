@@ -19,24 +19,31 @@ enum PanDirection {
 }
 
 extension View {
-    func panGesture(direction: PanDirection, threshold: CGFloat = 4, action: @escaping (CGFloat, NSEvent.Phase) -> Void) -> some View {
+    func panGesture(
+        direction: PanDirection,
+        threshold: CGFloat = 4,
+        topEdgeHeight: @escaping () -> CGFloat? = { nil },
+        action: @escaping (CGFloat, NSEvent.Phase) -> Void
+    ) -> some View {
         self
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
+                        if let height = topEdgeHeight(), value.startLocation.y > height { return }
                         let s = direction.signed(from: value.translation)
                         guard s > 0, s.magnitude >= threshold else { return }
                         action(s.magnitude, .changed)
                     }
                     .onEnded { _ in action(0, .ended) }
             )
-            .background(ScrollMonitor(direction: direction, threshold: threshold, action: action))
+            .background(ScrollMonitor(direction: direction, threshold: threshold, topEdgeHeight: topEdgeHeight, action: action))
     }
 }
 
 private struct ScrollMonitor: NSViewRepresentable {
     let direction: PanDirection
     let threshold: CGFloat
+    let topEdgeHeight: () -> CGFloat?
     let action: (CGFloat, NSEvent.Phase) -> Void
 
     func makeNSView(context: Context) -> NSView {
@@ -48,22 +55,29 @@ private struct ScrollMonitor: NSViewRepresentable {
     static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) { coordinator.removeMonitor() }
 
     func makeCoordinator() -> Coordinator { 
-        Coordinator(direction: direction, threshold: threshold, action: action) 
+        Coordinator(direction: direction, threshold: threshold, topEdgeHeight: topEdgeHeight, action: action)
     }
 
     @MainActor final class Coordinator: NSObject {
         private let direction: PanDirection
         private let threshold: CGFloat
+        private let topEdgeHeight: () -> CGFloat?
         private let action: (CGFloat, NSEvent.Phase) -> Void
         private var monitor: Any?
         private var accumulated: CGFloat = 0
         private var active = false
-            private var endTask: Task<Void, Never>?
+        private var endTask: Task<Void, Never>?
         private let noiseThreshold: CGFloat = 0.2
 
-        init(direction: PanDirection, threshold: CGFloat, action: @escaping (CGFloat, NSEvent.Phase) -> Void) {
+        init(
+            direction: PanDirection,
+            threshold: CGFloat,
+            topEdgeHeight: @escaping () -> CGFloat?,
+            action: @escaping (CGFloat, NSEvent.Phase) -> Void
+        ) {
             self.direction = direction
             self.threshold = threshold
+            self.topEdgeHeight = topEdgeHeight
             self.action = action
         }
 
@@ -87,10 +101,28 @@ private struct ScrollMonitor: NSViewRepresentable {
         func installMonitor(on view: NSView) {
             removeMonitor()
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel]) { [weak self, weak view] event in
-                guard let self = self, event.window === view?.window else { return event }
+                guard let self, let view, let window = view.window, event.window === window else { return event }
+                if let height = self.topEdgeHeight(), !self.isOverTopEdge(height: height, event: event, view: view) {
+                    self.endGesture()
+                    return event
+                }
                 self.handleScroll(event)
                 return event
             }
+        }
+
+        private func isOverTopEdge(height: CGFloat, event: NSEvent, view: NSView) -> Bool {
+            let point = view.convert(event.locationInWindow, from: nil)
+            let distanceFromTop = view.isFlipped ? point.y - view.bounds.minY : view.bounds.maxY - point.y
+            return view.bounds.contains(point) && distanceFromTop <= height
+        }
+
+        private func endGesture() {
+            if active { action(0, .ended) }
+            accumulated = 0
+            active = false
+            endTask?.cancel()
+            endTask = nil
         }
 
         func removeMonitor() {
@@ -185,7 +217,7 @@ private extension NSScrollView {
     func hasScrollRoom(in direction: PanDirection) -> Bool {
         guard let doc = documentView else { return false }
         let visible = contentView.documentVisibleRect
-        let bounds = doc.isFlipped ? doc.bounds : doc.bounds
+        let bounds = doc.bounds
         // Normalize to flipped-like “origin at top-left of content”
         let contentH = bounds.height
         let contentW = bounds.width

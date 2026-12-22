@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import Darwin
 import Defaults
@@ -30,6 +31,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow?
     let vm: BoringViewModel = .init()
     let coordinator = BoringViewCoordinator.shared
+    private var settingsShortcutMonitor: Any?
     private var statusItemVisibilityCancellable: AnyCancellable?
     private var updaterController: SPUStandardUpdaterController?
     var whatsNewWindow: NSWindow?
@@ -42,6 +44,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var isScreenLocked: Bool = false
     private var windowScreenDidChangeObservers: [String: NSObjectProtocol] = [:]
     private var dragDetectors: [String: DragDetector] = [:] // UUID -> DragDetector
+
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+        let appMenu = NSMenu(title: "Dynamite")
+        mainMenu.addItem(withTitle: appMenu.title, action: nil, keyEquivalent: "").submenu = appMenu
+        appMenu.addItem(withTitle: L("Settings") + "…", action: #selector(showSettingsFromMenu), keyEquivalent: ",").target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: L("Quit") + " Dynamite", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+        let fileMenu = NSMenu(title: L("File"))
+        mainMenu.addItem(withTitle: fileMenu.title, action: nil, keyEquivalent: "").submenu = fileMenu
+        fileMenu.addItem(withTitle: L("Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        NSApp.mainMenu = mainMenu
+    }
 
     private func setupMenuBarItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -140,6 +156,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let settingsShortcutMonitor { NSEvent.removeMonitor(settingsShortcutMonitor) }
         MemoryBudgetMonitor.shared.stop()
         MusicManager.shared.destroy()
         RateLimitService.shared.stop()
@@ -311,6 +328,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         let window = DynamiteSkyLightWindow(contentRect: rect, styleMask: styleMask, backing: .buffered, defer: false)
         
+        viewModel.notchWindow = window
+
         // Enable SkyLight only when screen is locked
         if isScreenLocked {
             window.enableSkyLight()
@@ -362,8 +381,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
 
+        // Local delivery includes the focused nonactivating notch panel.
+        settingsShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control, .function])
+            guard modifiers == .command,
+                  event.charactersIgnoringModifiers == "," || Int(event.keyCode) == kVK_ANSI_Comma
+            else { return event }
+            if !event.isARepeat { self?.showSettingsFromMenu() }
+            return nil
+        }
+
         MemoryBudgetMonitor.shared.start()
 
+        RateLimitService.shared.start()
+
+        setupMainMenu()
         setupMenuBarItem()
         // Start Sparkle during application launch so startup checks and the
         // GitHub appcast work even when Settings has never been opened.

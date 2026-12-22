@@ -68,7 +68,7 @@ struct AgentCatalogIcon: View {
             .frame(width: size, height: size)
             .overlay {
                 if !OrcaIconLoader.hasAny(fileNames) {
-                    // Letter badge when no Orca art
+                    // Use a letter badge for missing artwork
                     RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
                         .fill(Color.secondary.opacity(0.22))
                     Text(String(agentID.rawValue.prefix(1)).uppercased())
@@ -79,7 +79,7 @@ struct AgentCatalogIcon: View {
     }
 
     private var fileNames: [String] {
-        // Prefer dedicated agent_*, then provider art from Orca
+        // Prefer dedicated agent_*, then provider art
         var names: [String] = []
         if let agent = Self.agentAssetStem(for: agentID) {
             names.append(contentsOf: ["agent_\(agent)", "Agent_\(agent)"])
@@ -95,6 +95,8 @@ struct AgentCatalogIcon: View {
             names.append(contentsOf: ["provider_gemini", "ProviderGemini"])
         case .kimi:
             names.append(contentsOf: ["provider_kimi", "ProviderKimi"])
+        case .minimax:
+            names.append(contentsOf: ["provider_minimax", "ProviderMiniMax"])
         case .opencode, .mimoCode:
             names.append(contentsOf: ["provider_opencode", "ProviderOpenCode"])
         case .antigravity:
@@ -137,7 +139,7 @@ struct AgentCatalogIcon: View {
         case .openclaw: return "openclaw"
         case .copilot: return "copilot"
         case .grok: return "grok"
-        case .pi, .omp, .aider: return nil
+        case .pi, .omp, .aider, .minimax: return nil
         }
     }
 
@@ -223,7 +225,7 @@ struct OrcaIconImage: View {
     var size: CGFloat = 14
     var fallbackSystem: String = "questionmark"
     var tint: Color? = nil
-    /// Orca rounds square provider/agent marks (~20–25% corner radius of size).
+    /// Round square provider/agent marks (~20–25% corner radius of size).
     var roundCorners: Bool = true
 
     var body: some View {
@@ -257,7 +259,7 @@ struct OrcaIconImage: View {
     }
 }
 
-/// Clip square artwork with rounded corners (Orca tab/status icons).
+/// Clip square artwork with rounded corners.
 private struct SquareRoundedClip: ViewModifier {
     let enabled: Bool
     let size: CGFloat

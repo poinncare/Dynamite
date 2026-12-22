@@ -6,6 +6,7 @@
 import SwiftUI
 
 struct TabButton: View {
+    @EnvironmentObject private var vm: BoringViewModel
     let label: String
     let icon: SpaceIconKind
     let selected: Bool
@@ -22,11 +23,12 @@ struct TabButton: View {
             default: return 14
             }
         }()
+        // Tabs are centered in the header. Include the screen edge even with ⌘ badges.
+        let topReach = max(24, vm.effectiveClosedNotchHeight) / 2 + 1
         return Button(action: onClick) {
             ZStack(alignment: .top) {
                 SpaceIconView(icon: icon, size: iconSize, selected: selected)
                     .padding(.horizontal, icon.prefersLargerTabSize ? 11 : 15)
-                    .contentShape(Capsule())
 
                 if let commandIndex, commandIndex >= 1, commandIndex <= 9 {
                     // Shortcut chrome stays on fixed system rounded — independent of notch font setting.
@@ -42,8 +44,14 @@ struct TabButton: View {
                         .offset(y: -10)
                 }
             }
+            .padding(.top, topReach)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PlainButtonStyle())
+        .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .help(label)
+        // Keep the visible capsule and reorder layout at their original positions.
+        .padding(.top, -topReach)
     }
 }

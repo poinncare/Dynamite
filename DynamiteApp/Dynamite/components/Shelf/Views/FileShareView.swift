@@ -21,7 +21,7 @@ struct FileShareView: View {
     @ObservedObject private var accentColor = AccentColorStore.shared
     
     private var selectedProvider: QuickShareProvider {
-        quickShare.availableProviders.first(where: { $0.id == quickShareProvider }) ?? QuickShareProvider(id: "System Share Menu", imageData: nil, supportsRawText: true)
+        quickShare.availableProviders.first(where: { $0.id == quickShareProvider }) ?? .systemMenu
     }
 
     var body: some View {
@@ -36,6 +36,11 @@ struct FileShareView: View {
             .onTapGesture {
                 Task {
                     await handleClick()
+                }
+            }
+            .task(id: quickShareProvider) {
+                if quickShareProvider != QuickShareProvider.systemMenu.id {
+                    await quickShare.discoverAvailableProviders()
                 }
             }
     }
@@ -69,8 +74,8 @@ struct FileShareView: View {
                         .frame(width: 55, height: 55)
                     Image(systemName: "square.and.arrow.up")
                     Group {
-                        if let imgData = selectedProvider.imageData, let nsImg = NSImage(data: imgData) {
-                            Image(nsImage: nsImg)
+                        if let icon = selectedProvider.icon {
+                            Image(decorative: icon, scale: 2)
                                 .resizable()
                                 .aspectRatio(contentMode: .fit)
                         } else {

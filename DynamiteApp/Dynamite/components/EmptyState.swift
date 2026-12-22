@@ -8,16 +8,12 @@ import SwiftUI
 
 struct EmptyStateView: View {
     var message: String
-    @State private var isVisible = true
-    
+
     var body: some View {
-        HStack {
-            MinimalFaceFeatures(
-                height: 70, width: 80)
-            Text(message)
-                .font(.notch(size: 14))
-                .foregroundColor(.gray)
-        }.transition(.blurReplace.animation(.spring(.bouncy(duration: 0.3)))) // Smooth animation
+        Text(message)
+            .font(.notch(size: 14))
+            .foregroundColor(.gray)
+            .transition(.blurReplace.animation(.spring(.bouncy(duration: 0.3))))
     }
 }
 

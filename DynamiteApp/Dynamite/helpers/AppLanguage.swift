@@ -7,6 +7,7 @@ import Defaults
 import Foundation
 
 enum AppLanguage: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case system
     case english = "en"
     case russian = "ru"
 
@@ -15,14 +16,27 @@ enum AppLanguage: String, CaseIterable, Identifiable, Defaults.Serializable {
     /// Display name always shown in both scripts for the picker itself.
     var displayName: String {
         switch self {
+        case .system: return L("System language")
         case .english: return "English"
         case .russian: return "Русский"
+        }
+    }
+
+    var localizationCode: String {
+        switch self {
+        case .system:
+            return Bundle.preferredLocalizations(
+                from: [AppLanguage.english.rawValue, AppLanguage.russian.rawValue],
+                forPreferences: Locale.preferredLanguages
+            ).first ?? AppLanguage.english.rawValue
+        case .english, .russian:
+            return rawValue
         }
     }
 }
 
 extension Defaults.Keys {
-    static let appLanguage = Key<AppLanguage>("appLanguage", default: .english)
+    static let appLanguage = Key<AppLanguage>("appLanguage", default: .system)
 }
 
 /// Observes language so SwiftUI can re-render labels via `.id(LanguageManager.shared.revision)`.
@@ -48,7 +62,7 @@ final class LanguageManager: ObservableObject {
 /// Resolve a localized string for the user-selected app language.
 /// Keys are English source strings; `en.lproj` / `ru.lproj` provide values.
 func L(_ key: String) -> String {
-    let code = Defaults[.appLanguage].rawValue
+    let code = Defaults[.appLanguage].localizationCode
     if let path = Bundle.main.path(forResource: code, ofType: "lproj"),
        let bundle = Bundle(path: path) {
         let value = NSLocalizedString(key, tableName: "Pocket", bundle: bundle, value: key, comment: "")

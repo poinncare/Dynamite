@@ -85,20 +85,19 @@ class DynamiteSkyLightWindow: NSPanel {
                 self?.updateSharingType()
             }
             .store(in: &observers)
-
-        NotificationCenter.default.publisher(for: .clipboardTabKeyFocus)
-            // AppKit focus must always be changed on the main run loop.
-            .receive(on: RunLoop.main)
-            .sink { [weak self] notification in
-                let allow = (notification.object as? Bool) ?? false
-                self?.allowKeyFocus = allow
-                if allow {
-                    self?.makeKey()
-                }
-            }
-            .store(in: &observers)
     }
-    
+
+    // Local key monitors only see events delivered to this process. Acquire
+    // key status on the owning nonactivating panel without activating the app.
+    func setNotchKeyFocus(_ enabled: Bool) {
+        allowKeyFocus = enabled
+        if enabled {
+            if !isKeyWindow { makeKeyAndOrderFront(nil) }
+        } else if isKeyWindow {
+            resignKey()
+        }
+    }
+
     private func updateSharingType() {
         if Defaults[.hideFromScreenRecording] {
             sharingType = .none

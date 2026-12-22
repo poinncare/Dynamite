@@ -1,6 +1,6 @@
 //
 //  NotchTypography.swift
-//  Dynamite — notch-only font selection + Orca-style usage refresh control
+//  Dynamite — notch-only font selection + usage refresh control
 //
 //  Font choice applies exclusively to the notch (ContentView tree).
 //  Settings windows and keyboard-shortcut badges must not use these helpers.
@@ -261,60 +261,9 @@ struct NotchFontFamilyPicker: View {
     }
 
     private func previewFont(for name: String) -> Font {
-        if let ns = NSFontManager.shared.font(withFamily: name, traits: [], weight: 5, size: 13) {
+        if let ns = NSFontManager.shared.font(withFamily: name, traits: [], weight: 5, size: SettingsFont.rowSize) {
             return Font(ns)
         }
-        return .custom(name, size: 13)
-    }
-}
-
-// MARK: - Orca-style usage refresh button
-//
-// Matches Orca status-bar control (lucide RefreshCw size 11 + spin while fetching):
-//   <button className="p-0.5 rounded ... disabled:opacity-40">
-//     <RefreshCw size={11} className={isRefreshing ? 'animate-spin' : ''} />
-//   </button>
-
-struct UsageRefreshButton: View {
-    var isRefreshing: Bool
-    var action: () -> Void
-
-    /// Continuous spin angle while fetching (Orca `animate-spin` on RefreshCw).
-    @State private var spinAngle: Double = 0
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "arrow.clockwise")
-                // Orca: RefreshCw size={11}; keep SF system so shortcut/settings fonts stay independent.
-                .font(.system(size: 11, weight: .regular))
-                .foregroundStyle(.secondary)
-                .frame(width: 18, height: 18)
-                .contentShape(Rectangle())
-                .rotationEffect(.degrees(spinAngle))
-        }
-        .buttonStyle(.plain)
-        .disabled(isRefreshing)
-        .opacity(isRefreshing ? 0.4 : 1)
-        .help(L("Refresh usage data"))
-        .accessibilityLabel(L("Refresh rate limits"))
-        .onChange(of: isRefreshing) { _, refreshing in
-            if refreshing {
-                spinAngle = 0
-                withAnimation(.linear(duration: 0.85).repeatForever(autoreverses: false)) {
-                    spinAngle = 360
-                }
-            } else {
-                withAnimation(.easeOut(duration: 0.15)) {
-                    spinAngle = 0
-                }
-            }
-        }
-        .onAppear {
-            if isRefreshing {
-                withAnimation(.linear(duration: 0.85).repeatForever(autoreverses: false)) {
-                    spinAngle = 360
-                }
-            }
-        }
+        return .custom(name, size: SettingsFont.rowSize)
     }
 }

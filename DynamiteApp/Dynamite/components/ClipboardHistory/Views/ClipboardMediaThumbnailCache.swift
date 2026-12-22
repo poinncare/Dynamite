@@ -28,11 +28,11 @@ enum ClipboardMediaThumbnailCache {
 
         if let cached = images[key] {
             touch(key)
-            return NSImage(cgImage: cached.image, size: size)
+            return imagePreservingAspectRatio(cached.image)
         }
         if let existing = inflight[key] {
             guard let image = await existing.value else { return nil }
-            return NSImage(cgImage: image, size: size)
+            return imagePreservingAspectRatio(image)
         }
 
         let task = Task<CGImage?, Never> {
@@ -46,7 +46,7 @@ enum ClipboardMediaThumbnailCache {
 
         inflight[key] = task
         guard let image = await task.value else { return nil }
-        return NSImage(cgImage: image, size: size)
+        return imagePreservingAspectRatio(image)
     }
 
     /// Synchronous hit only — used to avoid a flash when the view reappears.
@@ -54,7 +54,7 @@ enum ClipboardMediaThumbnailCache {
         let key = cacheKey(for: item, size: size)
         guard let cached = images[key] else { return nil }
         touch(key)
-        return NSImage(cgImage: cached.image, size: size)
+        return imagePreservingAspectRatio(cached.image)
     }
 
     static func clear() {
@@ -66,6 +66,17 @@ enum ClipboardMediaThumbnailCache {
     }
 
     // MARK: - Private
+
+    /// Keep the downsampled source proportions in NSImage's logical size.
+    /// The card uses SwiftUI `.fill` to crop into its square. Giving NSImage
+    /// the square target size here made SwiftUI believe the thumbnail itself
+    /// was square, stretching landscape and portrait images before cropping.
+    private static func imagePreservingAspectRatio(_ image: CGImage) -> NSImage {
+        NSImage(
+            cgImage: image,
+            size: CGSize(width: image.width, height: image.height)
+        )
+    }
 
     private static func cacheKey(for item: HistoryItem, size: CGSize) -> String {
         // persistentModelID is stable after insert; include lastCopiedAt so re-copies refresh.

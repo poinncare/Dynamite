@@ -5,7 +5,6 @@
 //  Created by Richard Kunkli on 07/08/2024.
 //
 
-import AVFoundation
 import Defaults
 import EventKit
 import KeyboardShortcuts
@@ -14,134 +13,182 @@ import Sparkle
 import SwiftUI
 import SwiftUIIntrospect
 
+enum SettingsFont {
+    static let rowSize = NSFont.systemFontSize
+    static let row = Font.body
+    static let header = Font.system(size: 14, weight: .semibold)
+    static let value = Font.body
+}
+
+enum SettingsPage: String, CaseIterable {
+    case general = "General"
+    case appearance = "Appearance"
+    case spaces = "Spaces"
+    case widgets = "Widgets"
+    case usage = "Usage"
+    case about = "About"
+
+    var systemImage: String? {
+        switch self {
+        case .general: "gearshape"
+        case .appearance: "paintbrush"
+        case .spaces: "square.stack"
+        case .widgets: "rectangle.grid.2x2"
+        case .usage: nil
+        case .about: "info.circle"
+        }
+    }
+}
+
+final class SettingsNavigation: ObservableObject {
+    @Published var page: SettingsPage = .general
+}
+
 struct SettingsView: View {
-    @State private var selectedTab = "General"
-    @State private var accentColorUpdateTrigger = UUID()
+    @ObservedObject private var spaces = SpacesStore.shared
+    @ObservedObject var navigation: SettingsNavigation
     @ObservedObject private var language = LanguageManager.shared
+    @ObservedObject private var accentColor = AccentColorStore.shared
 
     let updaterController: SPUStandardUpdaterController?
 
-    init(updaterController: SPUStandardUpdaterController? = nil) {
-        self.updaterController = updaterController
-    }
-
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selectedTab) {
-                NavigationLink(value: "General") {
-                    Label(L("General"), systemImage: "gear")
-                }
-                NavigationLink(value: "Appearance") {
-                    Label(L("Appearance"), systemImage: "eye")
-                }
-                NavigationLink(value: "Media") {
-                    Label(L("Media"), systemImage: "play.laptopcomputer")
-                }
-                NavigationLink(value: "Calendar") {
-                    Label(L("Calendar"), systemImage: "calendar")
-                }
-                NavigationLink(value: "HUD") {
-                    Label(L("HUDs"), systemImage: "dial.medium.fill")
-                }
-                NavigationLink(value: "Battery") {
-                    Label(L("Battery"), systemImage: "battery.100.bolt")
-                }
-//                NavigationLink(value: "Downloads") {
-//                    Label(L("Downloads"), systemImage: "square.and.arrow.down")
-//                }
-                NavigationLink(value: "Shelf") {
-                    Label(L("Shelf"), systemImage: "books.vertical")
-                }
-                NavigationLink(value: "Clipboard") {
-                    Label(L("Clipboard"), systemImage: "doc.on.clipboard")
-                }
-                NavigationLink(value: "Usage") {
-                    Label(L("Usage"), systemImage: "chart.bar.fill")
-                }
-                NavigationLink(value: "Spaces") {
-                    Label(L("Spaces"), systemImage: "square.stack.3d.up.fill")
-                }
-                NavigationLink(value: "Shortcuts") {
-                    Label(L("Shortcuts"), systemImage: "keyboard")
-                }
-                // NavigationLink(value: "Extensions") {
-                //     Label(L("Extensions"), systemImage: "puzzlepiece.extension")
-                // }
-                NavigationLink(value: "Advanced") {
-                    Label(L("Advanced"), systemImage: "gearshape.2")
-                }
-                NavigationLink(value: "About") {
-                    Label(L("About"), systemImage: "info.circle")
-                }
-            }
-            .listStyle(SidebarListStyle())
-            .tint(.effectiveAccent)
-            .toolbar(removing: .sidebarToggle)
-            .navigationSplitViewColumnWidth(200)
-        } detail: {
-            Group {
-                switch selectedTab {
-                case "General":
-                    GeneralSettings()
-                case "Appearance":
-                    Appearance()
-                case "Media":
-                    Media()
-                case "Calendar":
-                    CalendarSettings()
-                case "HUD":
-                    HUD()
-                case "Battery":
-                    Charge()
-                case "Shelf":
-                    Shelf()
-                case "Clipboard":
-                    ClipboardSettings()
-                case "Usage":
-                    UsageSettingsView()
-                case "Spaces":
-                    SpacesSettingsView()
-                case "Space":
-                    // Legacy selection key
-                    UsageSettingsView()
-                case "Shortcuts":
-                    Shortcuts()
-                case "Extensions":
-                    GeneralSettings()
-                case "Advanced":
-                    Advanced()
-                case "About":
-                    if let controller = updaterController {
-                        About(updaterController: controller)
-                    } else {
-                        // Fallback with a default controller
-                        About(
-                            updaterController: SPUStandardUpdaterController(
-                                startingUpdater: false, updaterDelegate: nil,
-                                userDriverDelegate: nil))
+        let _ = accentColor.revision
+
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                ForEach(SettingsPage.allCases, id: \.self) { page in
+                    let selected = navigation.page == page
+                    Button {
+                        navigation.page = page
+                    } label: {
+                        VStack(spacing: 3) {
+                            Group {
+                                if let symbol = page.systemImage {
+                                    Image(systemName: symbol).font(.system(size: 18))
+                                } else {
+                                    SpaceIconView(
+                                        icon: spaces.icon(for: .usage),
+                                        size: 22,
+                                        tint: selected ? Color.effectiveAccent : Color.secondary
+                                    )
+                                }
+                            }
+                            .frame(height: page == .usage ? 24 : 21)
+                            Text(L(page.rawValue))
+                                .font(.system(size: 13, weight: selected ? .medium : .regular))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.93)
+                        }
+                        .foregroundStyle(selected ? Color.effectiveAccent : Color.secondary)
+                        .frame(maxWidth: 108)
+                        .padding(.vertical, 5)
+                        .background {
+                            if selected {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(Color.primary.opacity(0.08))
+                            }
+                        }
+                        .contentShape(Rectangle())
                     }
-                default:
-                    GeneralSettings()
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L(page.rawValue))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("settings-page-" + page.rawValue.lowercased())
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .navigationSplitViewStyle(.balanced)
-        .toolbar(removing: .sidebarToggle)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("")
-                    .frame(width: 0, height: 0)
-                    .accessibilityHidden(true)
-            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .background(Color(nsColor: .windowBackgroundColor))
+
+            Divider()
+
+            detail
+                .scrollContentBackground(.hidden)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    Color(nsColor: .windowBackgroundColor)
+                    Color.primary.opacity(0.035)
+                }
         }
         .formStyle(.grouped)
-        .frame(width: 700)
-        .background(Color(NSColor.windowBackgroundColor))
+        .frame(minWidth: 700, minHeight: 490)
+        .background(Color(nsColor: .windowBackgroundColor))
         .tint(.effectiveAccent)
-        .id("\(accentColorUpdateTrigger)-\(language.revision)")
-        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("AccentColorChanged"))) { _ in
-            accentColorUpdateTrigger = UUID()
+        .id(language.revision)
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch navigation.page {
+        case .general:
+            GeneralSettings()
+        case .appearance:
+            Appearance()
+        case .spaces:
+            SettingsPageGroup(pages: SpaceSettingsPage.allCases, label: \.rawValue) { page in
+                switch page {
+                case .order: SpacesSettingsView()
+                case .shelf: Shelf()
+                case .clipboard: ClipboardSettings()
+                }
+            }
+        case .widgets:
+            SettingsPageGroup(pages: WidgetSettingsPage.allCases, label: \.rawValue) { page in
+                switch page {
+                case .media: Media()
+                case .calendar: CalendarSettings()
+                case .hud: HUD()
+                case .battery: Charge()
+                }
+            }
+        case .usage:
+            UsageSettingsView()
+        case .about:
+            if let updaterController {
+                About(updaterController: updaterController)
+            }
+        }
+    }
+}
+
+private enum SpaceSettingsPage: String, CaseIterable {
+    case order = "Tab order"
+    case shelf = "Shelf"
+    case clipboard = "Clipboard"
+}
+
+private enum WidgetSettingsPage: String, CaseIterable {
+    case media = "Media"
+    case calendar = "Calendar"
+    case hud = "HUDs"
+    case battery = "Battery"
+}
+
+private struct SettingsPageGroup<Page: Hashable, Detail: View>: View {
+    let pages: [Page]
+    let label: KeyPath<Page, String>
+    @ViewBuilder let detail: (Page) -> Detail
+    @State private var selection: Page?
+
+    var body: some View {
+        if let first = pages.first {
+            VStack(spacing: 0) {
+                Picker(L("Settings section"), selection: Binding(
+                    get: { selection ?? first },
+                    set: { selection = $0 }
+                )) {
+                    ForEach(pages, id: \.self) { page in
+                        Text(L(page[keyPath: label])).tag(page)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                Divider()
+                detail(selection ?? first)
+            }
         }
     }
 }
@@ -151,19 +198,13 @@ struct GeneralSettings: View {
         guard let uuid = screen.displayUUID else { return nil }
         return (uuid, screen.localizedName)
     }
-    @EnvironmentObject var vm: BoringViewModel
     @ObservedObject var coordinator = BoringViewCoordinator.shared
     @ObservedObject private var language = LanguageManager.shared
     @Default(.appLanguage) private var appLanguage
 
-    @Default(.mirrorShape) var mirrorShape
     @Default(.showEmojis) var showEmojis
     @Default(.gestureSensitivity) var gestureSensitivity
     @Default(.minimumHoverDuration) var minimumHoverDuration
-    @Default(.nonNotchHeight) var nonNotchHeight
-    @Default(.nonNotchHeightMode) var nonNotchHeightMode
-    @Default(.notchHeight) var notchHeight
-    @Default(.notchHeightMode) var notchHeightMode
     @Default(.showOnAllDisplays) var showOnAllDisplays
     @Default(.automaticallySwitchDisplay) var automaticallySwitchDisplay
     @Default(.enableGestures) var enableGestures
@@ -182,7 +223,7 @@ struct GeneralSettings: View {
                     LanguageManager.shared.setLanguage(newValue)
                 }
             } header: {
-                Text(L("Language"))
+                Text(L("Language")).font(SettingsFont.header)
             }
 
             Section {
@@ -223,88 +264,17 @@ struct GeneralSettings: View {
                     }
                     .disabled(showOnAllDisplays)
             } header: {
-                Text(L("System features"))
+                Text(L("System features")).font(SettingsFont.header)
             }
 
-            Section {
-                Picker(
-                    selection: $notchHeightMode,
-                    label:
-                        Text(L("Notch height on notch displays"))
-                ) {
-                    Text(L("Match real notch height"))
-                        .tag(WindowHeightMode.matchRealNotchSize)
-                    Text(L("Match menu bar height"))
-                        .tag(WindowHeightMode.matchMenuBar)
-                    Text(L("Custom height"))
-                        .tag(WindowHeightMode.custom)
-                }
-                .onChange(of: notchHeightMode) {
-                    switch notchHeightMode {
-                    case .matchRealNotchSize:
-                        notchHeight = 38
-                    case .matchMenuBar:
-                        notchHeight = 44
-                    case .custom:
-                        notchHeight = 38
-                    }
-                    NotificationCenter.default.post(
-                        name: Notification.Name.notchHeightChanged, object: nil)
-                }
-                if notchHeightMode == .custom {
-                    Slider(value: $notchHeight, in: 15...45, step: 1) {
-                        Text(String(format: L("Custom notch size - %.0f"), notchHeight))
-                    }
-                    .onChange(of: notchHeight) {
-                        NotificationCenter.default.post(
-                            name: Notification.Name.notchHeightChanged, object: nil)
-                    }
-                }
-                Picker(L("Notch height on non-notch displays"), selection: $nonNotchHeightMode) {
-                    Text(L("Match menubar height"))
-                        .tag(WindowHeightMode.matchMenuBar)
-                    Text(L("Match real notch height"))
-                        .tag(WindowHeightMode.matchRealNotchSize)
-                    Text(L("Custom height"))
-                        .tag(WindowHeightMode.custom)
-                }
-                .onChange(of: nonNotchHeightMode) {
-                    switch nonNotchHeightMode {
-                    case .matchMenuBar:
-                        nonNotchHeight = 24
-                    case .matchRealNotchSize:
-                        nonNotchHeight = 32
-                    case .custom:
-                        nonNotchHeight = 32
-                    }
-                    NotificationCenter.default.post(
-                        name: Notification.Name.notchHeightChanged, object: nil)
-                }
-                if nonNotchHeightMode == .custom {
-                    Slider(value: $nonNotchHeight, in: 0...40, step: 1) {
-                        Text(String(format: L("Custom notch size - %.0f"), nonNotchHeight))
-                    }
-                    .onChange(of: nonNotchHeight) {
-                        NotificationCenter.default.post(
-                            name: Notification.Name.notchHeightChanged, object: nil)
-                    }
-                }
-            } header: {
-                Text(L("Notch sizing"))
-            }
 
             NotchBehaviour()
 
             gestureControls()
-        }
-        .toolbar {
-            Button(L("Quit app")) {
-                NSApp.terminate(self)
-            }
-            .controlSize(.extraLarge)
+
+            ShortcutSettingsSection()
         }
         .accentColor(.effectiveAccent)
-        .navigationTitle(L("General"))
         .onChange(of: openNotchOnHover) {
             if !openNotchOnHover {
                 enableGestures = true
@@ -318,10 +288,9 @@ struct GeneralSettings: View {
             Defaults.Toggle(key: .enableGestures) {
                 Text(L("Enable gestures"))
             }
-                .disabled(!openNotchOnHover)
+            .help(L("Two-finger swipe up on notch to close, two-finger swipe down on notch to open when **Open notch on hover** option is disabled"))
+            .disabled(!openNotchOnHover)
             if enableGestures {
-                Toggle(L("Change media with horizontal gestures"), isOn: .constant(false))
-                    .disabled(true)
                 Defaults.Toggle(key: .closeGestureEnabled) {
                     Text(L("Close gesture"))
                 }
@@ -339,14 +308,9 @@ struct GeneralSettings: View {
             }
         } header: {
             HStack {
-                Text(L("Gesture control"))
+                Text(L("Gesture control")).font(SettingsFont.header)
                 customBadge(text: "Beta")
             }
-        } footer: {
-            Text(L("Two-finger swipe up on notch to close, two-finger swipe down on notch to open when **Open notch on hover** option is disabled"))
-            .multilineTextAlignment(.trailing)
-            .foregroundStyle(.secondary)
-            .font(.caption)
         }
     }
 
@@ -371,7 +335,7 @@ struct GeneralSettings: View {
                 }
             }
         } header: {
-            Text(L("Notch behavior"))
+            Text(L("Notch behavior")).font(SettingsFont.header)
         }
     }
 }
@@ -387,7 +351,7 @@ struct Charge: View {
                     Text(L("Show power status notifications"))
                 }
             } header: {
-                Text(L("General"))
+                Text(L("General")).font(SettingsFont.header)
             }
             Section {
                 Defaults.Toggle(key: .showBatteryPercentage) {
@@ -397,7 +361,7 @@ struct Charge: View {
                     Text(L("Show power status icons"))
                 }
             } header: {
-                Text(L("Battery Information"))
+                Text(L("Battery Information")).font(SettingsFont.header)
             }
         }
         .onAppear {
@@ -406,7 +370,6 @@ struct Charge: View {
             }
         }
         .accentColor(.effectiveAccent)
-        .navigationTitle(L("Battery"))
     }
 }
 
@@ -491,7 +454,6 @@ struct Charge: View {
 //}
 
 struct HUD: View {
-    @EnvironmentObject var vm: BoringViewModel
     @Default(.inlineHUD) var inlineHUD
     @Default(.enableGradient) var enableGradient
     @Default(.optionKeyAction) var optionKeyAction
@@ -503,27 +465,21 @@ struct HUD: View {
         Form {
             Section {
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("Replace system HUD"))
-                            .font(.headline)
-                        Text(L("Replaces the standard macOS volume, display brightness, and keyboard brightness HUDs with a custom design."))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text(L("Replace system HUD"))
                     Spacer(minLength: 40)
-                    Defaults.Toggle("", key: .hudReplacement)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.large)
-                    .disabled(!accessibilityAuthorized)
+                    Defaults.Toggle(key: .hudReplacement) {
+                        Text(L("Replace system HUD"))
+                    }
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .disabled(!accessibilityAuthorized)
+                        .help(L("Replaces the standard macOS volume, display brightness, and keyboard brightness HUDs with a custom design."))
                 }
                 
                 if !accessibilityAuthorized {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(L("Accessibility access is required to replace the system HUD."))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(SettingsFont.value)
 
                         HStack(spacing: 12) {
                             Button(L("Request Accessibility")) {
@@ -556,7 +512,7 @@ struct HUD: View {
                     Text(L("Tint progress bar with accent color"))
                 }
             } header: {
-                Text(L("General"))
+                Text(L("General")).font(SettingsFont.header)
             }
             .disabled(!hudReplacement)
             
@@ -570,7 +526,7 @@ struct HUD: View {
                 .disabled(!Defaults[.showOpenNotchHUD])
             } header: {
                 HStack {
-                    Text(L("Open Notch"))
+                    Text(L("Open Notch")).font(SettingsFont.header)
                     customBadge(text: "Beta")
                 }
             }
@@ -596,12 +552,11 @@ struct HUD: View {
                     Text(L("Show percentage"))
                 }
             } header: {
-                Text(L("Closed Notch"))
+                Text(L("Closed Notch")).font(SettingsFont.header)
             }
             .disabled(!Defaults[.hudReplacement])
         }
         .accentColor(.effectiveAccent)
-        .navigationTitle(L("HUDs"))
         .task {
             accessibilityAuthorized = await XPCHelperClient.shared.isAccessibilityAuthorized()
         }
@@ -627,7 +582,6 @@ struct Media: View {
     @Default(.enableSneakPeek) private var enableSneakPeek
     @Default(.sneakPeekStyles) var sneakPeekStyles
 
-    @Default(.enableLyrics) var enableLyrics
 
     var body: some View {
         Form {
@@ -643,26 +597,12 @@ struct Media: View {
                         object: nil
                     )
                 }
-            } header: {
-                Text(L("Media Source"))
-            } footer: {
                 if MusicManager.shared.isNowPlayingDeprecated {
-                    HStack {
-                        Text(L("YouTube Music requires this third-party app to be installed: "))
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-                        Link(
-                            "https://github.com/pear-devs/pear-desktop",
-                            destination: URL(string: "https://github.com/pear-devs/pear-desktop")!
-                        )
-                        .font(.caption)
-                        .foregroundColor(.blue)  // Ensures it's visibly a link
-                    }
-                } else {
-                    Text(L("'Now Playing' was the only option on previous versions and works with all media apps."))
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
+                    Link("YouTube Music · Pear Desktop", destination: URL(string: "https://github.com/pear-devs/pear-desktop")!)
+                        .help(L("YouTube Music requires this third-party app to be installed: ") + "Pear Desktop")
                 }
+            } header: {
+                Text(L("Media Source")).font(SettingsFont.header)
             }
             
             Section {
@@ -699,27 +639,10 @@ struct Media: View {
                     Text(L("Never hide")).tag(HideNotchOption.never)
                 }
             } header: {
-                Text(L("Media playback live activity"))
-            }
-            
-            Section {
-                MusicSlotConfigurationView()
-                Defaults.Toggle(key: .enableLyrics) {
-                    HStack {
-                        Text(L("Show lyrics below artist name"))
-                        customBadge(text: "Beta")
-                    }
-                }
-            } header: {
-                Text(L("Media controls"))
-            }  footer: {
-                Text(L("Customize which controls appear in the music player. Volume expands when active."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(L("Media playback live activity")).font(SettingsFont.header)
             }
         }
         .accentColor(.effectiveAccent)
-        .navigationTitle(L("Media"))
     }
 
     // Only show controller options that are available on this macOS version
@@ -756,7 +679,7 @@ struct CalendarSettings: View {
             Defaults.Toggle(key: .showFullEventTitles) {
                 Text(L("Always show full event titles"))
             }
-            Section(header: Text(L("Calendars"))) {
+            Section(header: Text(L("Calendars")).font(SettingsFont.header)) {
                 if calendarManager.calendarAuthorizationStatus != .fullAccess {
                     Text(L("Calendar access is denied. Please enable it in System Settings."))
                         .foregroundColor(.red)
@@ -792,7 +715,7 @@ struct CalendarSettings: View {
                     }
                 }
             }
-            Section(header: Text(L("Reminders"))) {
+            Section(header: Text(L("Reminders")).font(SettingsFont.header)) {
                 if calendarManager.reminderAuthorizationStatus != .fullAccess {
                     Text(L("Reminder access is denied. Please enable it in System Settings."))
                         .foregroundColor(.red)
@@ -830,7 +753,6 @@ struct CalendarSettings: View {
             }
         }
         .accentColor(.effectiveAccent)
-        .navigationTitle(L("Calendar"))
         .onAppear {
             Task {
                 await calendarManager.checkCalendarAuthorization()
@@ -878,7 +800,7 @@ struct About: View {
                             Text(String(format: L("(%@)"), Bundle.main.buildVersionNumber ?? ""))
                                 .foregroundStyle(.secondary)
                         }
-                        Text(Bundle.main.releaseVersionNumber ?? "unkown")
+                        Text(Bundle.main.releaseVersionNumber ?? "—")
                             .foregroundStyle(.secondary)
                     }
                     .onTapGesture {
@@ -887,10 +809,11 @@ struct About: View {
                         }
                     }
                 } header: {
-                    Text(L("Version info"))
+                    Text(L("Version info")).font(SettingsFont.header)
                 }
 
                 UpdaterSettingsView(updater: updaterController.updater)
+                CheckForUpdatesView(updater: updaterController.updater)
 
                 HStack(spacing: 30) {
                     Spacer(minLength: 0)
@@ -912,25 +835,8 @@ struct About: View {
                 }
                 .buttonStyle(PlainButtonStyle())
             }
-            VStack(spacing: 0) {
-                Divider()
-                Text(L("Made with 🫶🏻 by Dynamite team"))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 5)
-                    .padding(.bottom, 7)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 10)
-            }
-            .frame(maxWidth: .infinity, alignment: .center)
         }
-        .toolbar {
-            //            Button(L("Welcome window")) {
-            //                openWindow(id: "onboarding")
-            //            }
-            //            .controlSize(.extraLarge)
-            CheckForUpdatesView(updater: updaterController.updater)
-        }
-        .navigationTitle(L("About"))
+
     }
 }
 
@@ -943,10 +849,6 @@ struct Shelf: View {
 
     private var selectedProvider: QuickShareProvider? {
         quickShareService.availableProviders.first(where: { $0.id == quickShareProvider })
-    }
-    
-    init() {
-        Task { await QuickShareService.shared.discoverAvailableProviders() }
     }
     
     var body: some View {
@@ -976,7 +878,7 @@ struct Shelf: View {
 
             } header: {
                 HStack {
-                    Text(L("General"))
+                    Text(L("General")).font(SettingsFont.header)
                 }
             }
             
@@ -985,8 +887,8 @@ struct Shelf: View {
                     ForEach(quickShareService.availableProviders, id: \.id) { provider in
                         HStack {
                             Group {
-                                if let imgData = provider.imageData, let nsImg = NSImage(data: imgData) {
-                                    Image(nsImage: nsImg)
+                                if let icon = provider.icon {
+                                    Image(decorative: icon, scale: 2)
                                         .resizable()
                                         .aspectRatio(contentMode: .fit)
                                 } else {
@@ -1005,8 +907,8 @@ struct Shelf: View {
                 if let selectedProvider = selectedProvider {
                     HStack {
                         Group {
-                            if let imgData = selectedProvider.imageData, let nsImg = NSImage(data: imgData) {
-                                Image(nsImage: nsImg)
+                            if let icon = selectedProvider.icon {
+                                Image(decorative: icon, scale: 2)
                                     .resizable()
                                     .aspectRatio(contentMode: .fit)
                             } else {
@@ -1015,14 +917,7 @@ struct Shelf: View {
                         }
                         .frame(width: 16, height: 16)
                         .foregroundColor(.accentColor)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(String(format: L("Currently selected: %@"), selectedProvider.id))
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Text(L("Files dropped on the shelf will be shared via this service"))
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
+                        Text(String(format: L("Currently selected: %@"), selectedProvider.id))
                     }
                     .padding(.vertical, 4)
                 }
@@ -1030,16 +925,13 @@ struct Shelf: View {
                 
             } header: {
                 HStack {
-                    Text(L("Quick Share"))
+                    Text(L("Quick Share")).font(SettingsFont.header)
+                        .help(L("Choose which service to use when sharing files from the shelf. Click the shelf button to select files, or drag files onto it to share immediately."))
                 }
-            } footer: {
-                Text(L("Choose which service to use when sharing files from the shelf. Click the shelf button to select files, or drag files onto it to share immediately."))
-                    .font(.caption)
-                    .foregroundColor(.secondary)
             }
         }
+        .task { await quickShareService.discoverAvailableProviders(refresh: true) }
         .accentColor(.effectiveAccent)
-        .navigationTitle(L("Shelf"))
     }
 }
 
@@ -1182,21 +1074,133 @@ struct Shelf: View {
 //    }
 //}
 
-struct Appearance: View {
-    @ObservedObject var coordinator = BoringViewCoordinator.shared
-    @Default(.mirrorShape) var mirrorShape
-    @Default(.sliderColor) var sliderColor
-    @Default(.useMusicVisualizer) var useMusicVisualizer
-    @Default(.customVisualizers) var customVisualizers
-    @Default(.selectedVisualizer) var selectedVisualizer
+private struct Appearance: View {
+    var body: some View {
+        SettingsPageGroup(pages: AppearanceSettingsPage.allCases, label: \.rawValue) { page in
+            switch page {
+            case .style: AppearanceStyleSettings()
+            case .window: NotchWindowSettings()
+            case .media: PlayerAppearanceSettings()
+            }
+        }
+    }
+}
 
-    let icons: [String] = ["logo2"]
-    @State private var selectedIcon: String = "logo2"
-    @State private var selectedListVisualizer: CustomVisualizer? = nil
-    @State private var isPresented: Bool = false
-    @State private var name: String = ""
-    @State private var url: String = ""
-    @State private var speed: CGFloat = 1.0
+private enum AppearanceSettingsPage: String, CaseIterable {
+    case style = "Style"
+    case window = "Window"
+    case media = "Media"
+}
+
+private struct NotchWindowSettings: View {
+    @Default(.nonNotchHeight) private var nonNotchHeight
+    @Default(.nonNotchHeightMode) private var nonNotchHeightMode
+    @Default(.notchHeight) private var notchHeight
+    @Default(.notchHeightMode) private var notchHeightMode
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(
+                    selection: $notchHeightMode,
+                    label:
+                        Text(L("Notch height on notch displays"))
+                ) {
+                    Text(L("Match real notch height"))
+                        .tag(WindowHeightMode.matchRealNotchSize)
+                    Text(L("Match menu bar height"))
+                        .tag(WindowHeightMode.matchMenuBar)
+                    Text(L("Custom height"))
+                        .tag(WindowHeightMode.custom)
+                }
+                .onChange(of: notchHeightMode) {
+                    switch notchHeightMode {
+                    case .matchRealNotchSize:
+                        notchHeight = 38
+                    case .matchMenuBar:
+                        notchHeight = 44
+                    case .custom:
+                        notchHeight = 38
+                    }
+                    NotificationCenter.default.post(
+                        name: Notification.Name.notchHeightChanged, object: nil)
+                }
+                if notchHeightMode == .custom {
+                    Slider(value: $notchHeight, in: 15...45, step: 1) {
+                        Text(String(format: L("Custom notch size - %.0f"), notchHeight))
+                    }
+                    .onChange(of: notchHeight) {
+                        NotificationCenter.default.post(
+                            name: Notification.Name.notchHeightChanged, object: nil)
+                    }
+                }
+                Picker(L("Notch height on non-notch displays"), selection: $nonNotchHeightMode) {
+                    Text(L("Match menubar height"))
+                        .tag(WindowHeightMode.matchMenuBar)
+                    Text(L("Match real notch height"))
+                        .tag(WindowHeightMode.matchRealNotchSize)
+                    Text(L("Custom height"))
+                        .tag(WindowHeightMode.custom)
+                }
+                .onChange(of: nonNotchHeightMode) {
+                    switch nonNotchHeightMode {
+                    case .matchMenuBar:
+                        nonNotchHeight = 24
+                    case .matchRealNotchSize:
+                        nonNotchHeight = 32
+                    case .custom:
+                        nonNotchHeight = 32
+                    }
+                    NotificationCenter.default.post(
+                        name: Notification.Name.notchHeightChanged, object: nil)
+                }
+                if nonNotchHeightMode == .custom {
+                    Slider(value: $nonNotchHeight, in: 0...40, step: 1) {
+                        Text(String(format: L("Custom notch size - %.0f"), nonNotchHeight))
+                    }
+                    .onChange(of: nonNotchHeight) {
+                        NotificationCenter.default.post(
+                            name: Notification.Name.notchHeightChanged, object: nil)
+                    }
+                }
+            } header: {
+                Text(L("Notch sizing")).font(SettingsFont.header)
+            }
+
+            Section {
+                Defaults.Toggle(key: .enableShadow) {
+                    Text(L("Enable window shadow"))
+                }
+                Defaults.Toggle(key: .cornerRadiusScaling) {
+                    Text(L("Corner radius scaling"))
+                }
+            } header: {
+                Text(L("Window Appearance")).font(SettingsFont.header)
+            }
+
+            Section {
+                Defaults.Toggle(key: .extendHoverArea) {
+                    Text(L("Extend hover area"))
+                }
+                Defaults.Toggle(key: .hideTitleBar) {
+                    Text(L("Hide title bar"))
+                }
+                Defaults.Toggle(key: .showOnLockScreen) {
+                    Text(L("Show notch on lock screen"))
+                }
+                Defaults.Toggle(key: .hideFromScreenRecording) {
+                    Text(L("Hide from screen recording"))
+                }
+            } header: {
+                Text(L("Window Behavior")).font(SettingsFont.header)
+            }
+        }
+    }
+}
+
+private struct AppearanceStyleSettings: View {
+    @ObservedObject private var coordinator = BoringViewCoordinator.shared
+
     var body: some View {
         Form {
             Section {
@@ -1204,18 +1208,43 @@ struct Appearance: View {
                 Defaults.Toggle(key: .settingsIconInNotch) {
                     Text(L("Show settings icon in notch"))
                 }
-
             } header: {
-                Text(L("General"))
+                Text(L("General")).font(SettingsFont.header)
             }
+
+            AccentColorSettingsSection()
 
             Section {
-                // Full system font database; Settings chrome stays system (only menu rows preview faces).
                 NotchFontFamilyPicker()
             } header: {
-                Text(L("Typography"))
+                Text(L("Typography")).font(SettingsFont.header)
             }
+        }
+    }
+}
 
+private struct PlayerAppearanceSettings: View {
+    @Default(.sliderColor) private var sliderColor
+    @Default(.useMusicVisualizer) private var useMusicVisualizer
+    @Default(.customVisualizers) private var customVisualizers
+    @Default(.selectedVisualizer) private var selectedVisualizer
+
+    @State private var selectedListVisualizer: CustomVisualizer?
+    @State private var isPresented = false
+    @State private var name = ""
+    @State private var url = ""
+    @State private var speed: CGFloat = 1.0
+
+    private var validVisualizerURL: URL? {
+        guard let address = URL(string: url.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let scheme = address.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
+              address.host != nil else { return nil }
+        return address
+    }
+
+    var body: some View {
+        Form {
             Section {
                 Defaults.Toggle(key: .coloredSpectrogram) {
                     Text(L("Colored spectrogram"))
@@ -1231,7 +1260,7 @@ struct Appearance: View {
                     }
                 }
             } header: {
-                Text(L("Media"))
+                Text(L("Media")).font(SettingsFont.header)
             }
 
             Section {
@@ -1263,7 +1292,7 @@ struct Appearance: View {
                 }
             } header: {
                 HStack {
-                    Text(L("Custom music live activity animation"))
+                    Text(L("Custom music live activity animation")).font(SettingsFont.header)
                     customBadge(text: "Coming soon")
                 }
             }
@@ -1281,7 +1310,7 @@ struct Appearance: View {
                             Spacer(minLength: 0)
                             if selectedVisualizer == visualizer {
                                 Text(L("selected"))
-                                    .font(.caption)
+                                    .font(SettingsFont.value)
                                     .fontWeight(.medium)
                                     .foregroundStyle(.secondary)
                                     .padding(.trailing, 8)
@@ -1323,13 +1352,11 @@ struct Appearance: View {
                         }
                         Divider()
                         Button {
-                            if selectedListVisualizer != nil {
-                                let visualizer = selectedListVisualizer!
+                            if let visualizer = selectedListVisualizer {
                                 selectedListVisualizer = nil
-                                customVisualizers.remove(
-                                    at: customVisualizers.firstIndex(of: visualizer)!)
-                                if visualizer == selectedVisualizer && customVisualizers.count > 0 {
-                                    selectedVisualizer = customVisualizers[0]
+                                customVisualizers.removeAll { $0 == visualizer }
+                                if visualizer == selectedVisualizer, let first = customVisualizers.first {
+                                    selectedVisualizer = first
                                 }
                             }
                         } label: {
@@ -1339,7 +1366,7 @@ struct Appearance: View {
                         }
                     }
                 }
-                .controlSize(.small)
+                .controlSize(.regular)
                 .buttonStyle(PlainButtonStyle())
                 .overlay {
                     if customVisualizers.isEmpty {
@@ -1351,7 +1378,7 @@ struct Appearance: View {
                 .sheet(isPresented: $isPresented) {
                     VStack(alignment: .leading) {
                         Text(L("Add new visualizer"))
-                            .font(.largeTitle.bold())
+                            .font(SettingsFont.header)
                             .padding(.vertical)
                         TextField("Name", text: $name)
                         TextField("Lottie JSON URL", text: $url)
@@ -1373,10 +1400,11 @@ struct Appearance: View {
                             }
 
                             Button {
-                                let visualizer: CustomVisualizer = .init(
+                                guard let validVisualizerURL else { return }
+                                let visualizer = CustomVisualizer(
                                     UUID: UUID(),
-                                    name: name,
-                                    url: URL(string: url)!,
+                                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                    url: validVisualizerURL,
                                     speed: speed
                                 )
 
@@ -1389,16 +1417,16 @@ struct Appearance: View {
                                 Text(L("Add"))
                                     .frame(maxWidth: .infinity, alignment: .center)
                             }
-                            .buttonStyle(BorderedProminentButtonStyle())
+                            .buttonStyle(.borderedProminent)
+                            .disabled(validVisualizerURL == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
                     }
                     .textFieldStyle(RoundedBorderTextFieldStyle())
-                    .controlSize(.extraLarge)
                     .padding()
                 }
             } header: {
                 HStack(spacing: 0) {
-                    Text(L("Custom vizualizers (Lottie)"))
+                    Text(L("Custom vizualizers (Lottie)")).font(SettingsFont.header)
                     if !Defaults[.customVisualizers].isEmpty {
                         Text(String(format: L(" – %d"), Defaults[.customVisualizers].count))
                             .foregroundStyle(.secondary)
@@ -1406,51 +1434,16 @@ struct Appearance: View {
                 }
             }
 
-            Section {
-                Defaults.Toggle(key: .showMirror) {
-                    Text(L("Enable boring mirror"))
-                }
-                    .disabled(!checkVideoInput())
-                Picker(L("Mirror shape"), selection: $mirrorShape) {
-                    Text(L("Circle"))
-                        .tag(MirrorShapeEnum.circle)
-                    Text(L("Square"))
-                        .tag(MirrorShapeEnum.rectangle)
-                }
-                Defaults.Toggle(key: .showNotHumanFace) {
-                    Text(L("Show cool face animation while inactive"))
-                }
-            } header: {
-                HStack {
-                    Text(L("Additional features"))
-                }
-            }
         }
-        .accentColor(.effectiveAccent)
-        .navigationTitle(L("Appearance"))
-    }
-
-    func checkVideoInput() -> Bool {
-        if AVCaptureDevice.default(for: .video) != nil {
-            return true
-        }
-
-        return false
     }
 }
 
-struct Advanced: View {
-    @Default(.useCustomAccentColor) var useCustomAccentColor
-    @Default(.customAccentColorData) var customAccentColorData
-    @Default(.extendHoverArea) var extendHoverArea
-    @Default(.showOnLockScreen) var showOnLockScreen
-    @Default(.hideFromScreenRecording) var hideFromScreenRecording
-    
+private struct AccentColorSettingsSection: View {
+    @Default(.useCustomAccentColor) private var useCustomAccentColor
+    @Default(.customAccentColorData) private var customAccentColorData
     @State private var customAccentColor: Color = .accentColor
-    @State private var selectedPresetColor: PresetAccentColor? = nil
-    let icons: [String] = ["logo2"]
-    @State private var selectedIcon: String = "logo2"
-    
+    @State private var selectedPresetColor: PresetAccentColor?
+
     // macOS accent colors
     enum PresetAccentColor: String, CaseIterable, Identifiable {
         case blue = "Blue"
@@ -1479,211 +1472,59 @@ struct Advanced: View {
     }
     
     var body: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    // Toggle between system and custom
-                    Picker(L("Accent color"), selection: $useCustomAccentColor) {
-                        Text(L("System")).tag(false)
-                        Text(L("Custom")).tag(true)
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: useCustomAccentColor) { _, _ in
-                    forceUiUpdate()
-                }
-                    
-                    if !useCustomAccentColor {
-                        // System accent info
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 12) {
-                                AccentCircleButton(
-                                    isSelected: true,
-                                    color: .accentColor,
-                                    isSystemDefault: true
-                                ) {}
-                                
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(L("Using System Accent"))
-                                        .font(.body)
-                                    Text(L("Your macOS system accent color"))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                            }
-                        }
-                    } else {
-                        // Custom color options
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(L("Color Presets"))
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.secondary)
-                            
-                            HStack(spacing: 12) {
-                                ForEach(PresetAccentColor.allCases) { preset in
-                                    AccentCircleButton(
-                                        isSelected: selectedPresetColor == preset,
-                                        color: preset.color,
-                                        isMulticolor: false
-                                    ) {
-                                        selectedPresetColor = preset
-                                        customAccentColor = preset.color
-                                        saveCustomColor(preset.color)
-                                        forceUiUpdate()
-                                    }
-                                }
-                                Spacer()
-                            }
-                            
-                            Divider()
-                                .padding(.vertical, 4)
-                            
-                            // Custom color picker
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(L("Pick a Color"))
-                                        .font(.body)
-                                    Text(L("Choose any color"))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                
-                                Spacer()
-                                
-                                ColorPicker(selection: Binding(
-                                    get: { customAccentColor },
-                                    set: { newColor in
-                                        customAccentColor = newColor
-                                        selectedPresetColor = nil
-                                        saveCustomColor(newColor)
-                                        forceUiUpdate()
-                                    }
-                                ), supportsOpacity: false) {
-                                    ZStack {
-                                        Circle()
-                                            .fill(customAccentColor)
-                                            .frame(width: 32, height: 32)
-                                        
-                                        if selectedPresetColor == nil {
-                                            Circle()
-                                                .strokeBorder(.primary.opacity(0.3), lineWidth: 2)
-                                                .frame(width: 32, height: 32)
-                                        }
-                                    }
-                                }
-                                .labelsHidden()
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 4)
-            } header: {
-                Text(L("Accent color"))
-            } footer: {
-                Text(L("Choose between your system accent color or customize it with your own selection."))
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
+        Section {
+            Picker(L("Accent color"), selection: $useCustomAccentColor) {
+                Text(L("System")).tag(false)
+                Text(L("Custom")).tag(true)
             }
-            .onAppear {
-                initializeAccentColorState()
+            .pickerStyle(.segmented)
+            .onChange(of: useCustomAccentColor) { _, _ in
+                notifyAccentChange()
             }
-            
-            Section {
-                Defaults.Toggle(key: .enableShadow) {
-                    Text(L("Enable window shadow"))
-                }
-                Defaults.Toggle(key: .cornerRadiusScaling) {
-                    Text(L("Corner radius scaling"))
-                }
-            } header: {
-                Text(L("Window Appearance"))
-            }
-            
-            Section {
-                HStack {
-                    ForEach(icons, id: \.self) { icon in
-                        Spacer()
-                        VStack {
-                            Image(icon)
-                                .resizable()
-                                .frame(width: 80, height: 80)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 20, style: .circular)
-                                        .strokeBorder(
-                                            icon == selectedIcon ? Color.effectiveAccent : .clear,
-                                            lineWidth: 2.5
-                                        )
-                                )
 
-                            Text(L("Default"))
-                                .fontWeight(.medium)
-                                .font(.caption)
-                                .foregroundStyle(icon == selectedIcon ? .white : .secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 3)
-                                .background(
-                                    Capsule()
-                                        .fill(icon == selectedIcon ? Color.effectiveAccent : .clear)
-                                )
+            if useCustomAccentColor {
+                HStack(spacing: 10) {
+                    ForEach(PresetAccentColor.allCases) { preset in
+                        AccentCircleButton(
+                            isSelected: selectedPresetColor == preset,
+                            color: preset.color
+                        ) {
+                            selectedPresetColor = preset
+                            applyColor(preset.color)
                         }
-                        .onTapGesture {
-                            withAnimation {
-                                selectedIcon = icon
-                            }
-                            NSApp.applicationIconImage = NSImage(named: icon)
-                        }
-                        Spacer()
+                        .accessibilityLabel(L(preset.rawValue))
+                        .help(L(preset.rawValue))
                     }
-                }
-                .disabled(true)
-            } header: {
-                HStack {
-                    Text(L("App icon"))
-                    customBadge(text: "Coming soon")
+
+                    Spacer()
+                    ColorPicker(L("Pick a Color"), selection: Binding(
+                        get: { customAccentColor },
+                        set: { color in
+                            selectedPresetColor = nil
+                            applyColor(color)
+                        }
+                    ), supportsOpacity: false)
+                    .labelsHidden()
                 }
             }
-            
-            Section {
-                Defaults.Toggle(key: .extendHoverArea) {
-                    Text(L("Extend hover area"))
-                }
-                Defaults.Toggle(key: .hideTitleBar) {
-                    Text(L("Hide title bar"))
-                }
-                Defaults.Toggle(key: .showOnLockScreen) {
-                    Text(L("Show notch on lock screen"))
-                }
-                Defaults.Toggle(key: .hideFromScreenRecording) {
-                    Text(L("Hide from screen recording"))
-                }
-            } header: {
-                Text(L("Window Behavior"))
-            }
+        } header: {
+            Text(L("Accent color")).font(SettingsFont.header)
         }
-        .accentColor(.effectiveAccent)
-        .navigationTitle(L("Advanced"))
-        .onAppear {
-            loadCustomColor()
+        .onAppear { loadCustomColor() }
+    }
+
+    private func notifyAccentChange() {
+        NotificationCenter.default.post(name: Notification.Name("AccentColorChanged"), object: nil)
+    }
+
+    private func applyColor(_ color: Color) {
+        customAccentColor = color
+        if let data = try? NSKeyedArchiver.archivedData(withRootObject: NSColor(color), requiringSecureCoding: false) {
+            customAccentColorData = data
+            notifyAccentChange()
         }
     }
-    
-    private func forceUiUpdate() {
-        // Force refresh the UI
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(name: Notification.Name("AccentColorChanged"), object: nil)
-        }
-    }
-    
-    private func saveCustomColor(_ color: Color) {
-        let nsColor = NSColor(color)
-        if let colorData = try? NSKeyedArchiver.archivedData(withRootObject: nsColor, requiringSecureCoding: false) {
-            Defaults[.customAccentColorData] = colorData
-            forceUiUpdate()
-        }
-    }
-    
+
     private func loadCustomColor() {
         if let colorData = Defaults[.customAccentColorData],
            let nsColor = try? NSKeyedUnarchiver.unarchivedObject(ofClass: NSColor.self, from: colorData) {
@@ -1709,13 +1550,7 @@ struct Advanced: View {
                abs(nsColor1.blueComponent - nsColor2.blueComponent) < 0.01
     }
     
-    private func initializeAccentColorState() {
-        if !useCustomAccentColor {
-            selectedPresetColor = nil // Multicolor is selected when useCustomAccentColor is false
-        } else {
-            loadCustomColor()
-        }
-    }
+
 }
 
 // MARK: - Accent Circle Button Component
@@ -1780,6 +1615,7 @@ struct ClipboardSettings: View {
                 Defaults.Toggle(key: .clipboardPasteAutomatically) {
                     Text(L("Paste on single click"))
                 }
+                .help(L("When “Paste on single click” is off, clicking copies and Enter or the context menu pastes. History is stored in Application Support/Dynamite/ClipboardHistory.sqlite"))
 
                 HStack {
                     Text(L("History size"))
@@ -1814,11 +1650,7 @@ struct ClipboardSettings: View {
                         }
                 }
             } header: {
-                Text(L("General"))
-            } footer: {
-                Text(L("When “Paste on single click” is off, clicking copies and Enter or the context menu pastes. History is stored in Application Support/Dynamite/ClipboardHistory.sqlite"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(L("General")).font(SettingsFont.header)
             }
 
             Section {
@@ -1832,12 +1664,9 @@ struct ClipboardSettings: View {
                 Defaults.Toggle(key: .clipboardIgnoreAllAppsExceptListed) {
                     Text(L("Only keep copies from listed apps (whitelist)"))
                 }
+                .help(L("Whitelist uses the ignored-apps list as an allow list. “Ignore only next event” turns off ignore after one skipped copy."))
             } header: {
-                Text(L("Ignore"))
-            } footer: {
-                Text(L("Whitelist uses the ignored-apps list as an allow list. “Ignore only next event” turns off ignore after one skipped copy."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(L("Ignore")).font(SettingsFont.header)
             }
 
             Section {
@@ -1848,37 +1677,25 @@ struct ClipboardSettings: View {
         }
         .formStyle(.grouped)
         .accentColor(.effectiveAccent)
-        .navigationTitle(L("Clipboard"))
     }
 }
 
-struct Shortcuts: View {
+private struct ShortcutSettingsSection: View {
     var body: some View {
-        Form {
-            Section {
-                KeyboardShortcuts.Recorder(L("Toggle Sneak Peek:"), name: .toggleSneakPeek)
-            } header: {
-                Text(L("Media"))
-            } footer: {
-                Text(L("Sneak Peek shows the media title and artist under the notch for a few seconds."))
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(.secondary)
-                .font(.caption)
-            }
-            Section {
-                KeyboardShortcuts.Recorder(L("Toggle Notch Open:"), name: .toggleNotchOpen)
-                KeyboardShortcuts.Recorder(L("Open Clipboard History:"), name: .clipboardHistoryPanel)
-            }
+        Section {
+            KeyboardShortcuts.Recorder(L("Toggle Notch Open:"), name: .toggleNotchOpen)
+            KeyboardShortcuts.Recorder(L("Open Clipboard History:"), name: .clipboardHistoryPanel)
+            KeyboardShortcuts.Recorder(L("Toggle Sneak Peek:"), name: .toggleSneakPeek)
+        } header: {
+            Text(L("Shortcuts")).font(SettingsFont.header)
         }
-        .accentColor(.effectiveAccent)
-        .navigationTitle(L("Shortcuts"))
     }
 }
 
 func proFeatureBadge() -> some View {
     Text(L("Upgrade to Pro"))
         .foregroundStyle(Color(red: 0.545, green: 0.196, blue: 0.98))
-        .font(.footnote.bold())
+        .font(SettingsFont.value.bold())
         .padding(.vertical, 3)
         .padding(.horizontal, 6)
         .background(
@@ -1889,7 +1706,7 @@ func proFeatureBadge() -> some View {
 func comingSoonTag() -> some View {
     Text(L("Coming soon"))
         .foregroundStyle(.secondary)
-        .font(.footnote.bold())
+        .font(SettingsFont.value.bold())
         .padding(.vertical, 3)
         .padding(.horizontal, 6)
         .background(Color(nsColor: .secondarySystemFill))
@@ -1899,7 +1716,7 @@ func comingSoonTag() -> some View {
 func customBadge(text: String) -> some View {
     Text(text)
         .foregroundStyle(.secondary)
-        .font(.footnote.bold())
+        .font(SettingsFont.value.bold())
         .padding(.vertical, 3)
         .padding(.horizontal, 6)
         .background(Color(nsColor: .secondarySystemFill))
@@ -1914,9 +1731,8 @@ func warningBadge(_ text: String, _ description: String) -> some View {
                 .foregroundStyle(.yellow)
             VStack(alignment: .leading) {
                 Text(text)
-                    .font(.headline)
-                Text(description)
-                    .foregroundStyle(.secondary)
+                    .font(SettingsFont.header)
+                    .help(description)
             }
             Spacer()
         }

@@ -6,25 +6,23 @@
 //
 
 import AppKit
+import Combine
 import SwiftUI
-import Defaults
 import Sparkle
 
 class SettingsWindowController: NSWindowController {
     static let shared = SettingsWindowController()
     private var updaterController: SPUStandardUpdaterController?
+    private let navigation = SettingsNavigation()
+    private var titleUpdates: AnyCancellable?
     
     private init() {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 600),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        
-        super.init(window: window)
-        
-        setupWindow()
+        super.init(window: nil)
+
+        titleUpdates = Publishers.CombineLatest(navigation.$page, LanguageManager.shared.$revision)
+            .sink { [weak self] page, _ in
+                self?.window?.title = L(page.rawValue)
+            }
     }
     
     required init?(coder: NSCoder) {
@@ -32,15 +30,22 @@ class SettingsWindowController: NSWindowController {
     }
     
     func setUpdaterController(_ controller: SPUStandardUpdaterController) {
-        self.updaterController = controller
-        // Recreate the content view with the proper updater controller
-        setupWindow()
+        guard updaterController !== controller else { return }
+        updaterController = controller
+        if let window {
+            setupContent(in: window)
+        }
     }
     
-    private func setupWindow() {
-        guard let window = window else { return }
-        
-        window.title = "Dynamite Settings"
+    private func makeWindow() -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 600),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+
+        window.title = L(navigation.page.rawValue)
         window.titlebarAppearsTransparent = false
         window.titleVisibility = .visible
         window.toolbarStyle = .unified
@@ -54,72 +59,42 @@ class SettingsWindowController: NSWindowController {
         window.isExcludedFromWindowsMenu = false
         
         // Configure window to be a standard document-style window
-        window.isRestorable = true
+        window.isReleasedWhenClosed = false
         window.identifier = NSUserInterfaceItemIdentifier("DynamiteSettingsWindow")
+        window.contentMinSize = NSSize(width: 700, height: 490)
         
-        // Create the SwiftUI content
-        let settingsView = SettingsView(updaterController: updaterController)
-        let hostingView = NSHostingView(rootView: settingsView)
-        window.contentView = hostingView
-        
-        // Handle window closing
+        setupContent(in: window)
         window.delegate = self
+        return window
+    }
+
+    private func setupContent(in window: NSWindow) {
+        let settingsView = SettingsView(navigation: navigation, updaterController: updaterController)
+        window.contentView = NSHostingView(rootView: settingsView)
     }
     
     func showWindow() {
-        // Set app to regular mode first
+        if window == nil {
+            window = makeWindow()
+        }
         NSApp.setActivationPolicy(.regular)
-        
-        // If window is already visible, bring it to front properly
-        if window?.isVisible == true {
-            NSApp.activate(ignoringOtherApps: true)
-            window?.orderFrontRegardless()
-            window?.makeKeyAndOrderFront(nil)
-            return
+        if window?.isMiniaturized == true {
+            window?.deminiaturize(nil)
+        } else if window?.isVisible == false {
+            window?.center()
         }
-        
-        // Show the window with proper ordering
-        window?.orderFrontRegardless()
-        window?.makeKeyAndOrderFront(nil)
-        window?.center()
-        
-        // Activate the app and ensure window gets focus
+        super.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
-        
-        // Force window to front after activation
-        DispatchQueue.main.async { [weak self] in
-            self?.window?.makeKeyAndOrderFront(nil)
-        }
     }
-    
-    override func close() {
-        super.close()
-        relinquishFocus()
-    }
-    
-    private func relinquishFocus() {
-        window?.orderOut(nil)
-        
-        // Set app back to accessory mode immediately
-        NSApp.setActivationPolicy(.accessory)
+
+    func showUsageSettings() {
+        navigation.page = .usage
+        showWindow()
     }
 }
 
 extension SettingsWindowController: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
-        relinquishFocus()
+        NSApp.setActivationPolicy(.accessory)
     }
-    
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        return true
-    }
-    
-    func windowDidBecomeKey(_ notification: Notification) {
-        // Ensure app is in regular mode when window becomes key
-        NSApp.setActivationPolicy(.regular)
-    }
-    
-    func windowDidResignKey(_ notification: Notification) {
-    }
-    
 }

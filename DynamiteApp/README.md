@@ -1,6 +1,6 @@
 <h1 align="center">
   <br>
-  <a href="http://theboring.name"><img src="https://framerusercontent.com/images/RFK4vs0kn8pRMuOO58JeyoemXA.png?scale-down-to=256" alt="Dynamite" width="150"></a>
+  <img src="../docs/app-icon.png" alt="Dynamite" width="150">
   <br>
   Dynamite
   <br>
@@ -10,9 +10,6 @@
 <p align="center">
   <a title="Crowdin" target="_blank" href="https://crowdin.com/project/dynamite"><img src="https://badges.crowdin.net/dynamite/localized.svg"></a>
   <img src="https://github.com/poinncare/Dynamite/actions/workflows/cicd.yml/badge.svg" alt="Dynamite Build & Test" style="margin-right: 10px;" />
-  <a href="https://discord.gg/c8JXA7qrPm">
-    <img src="https://dcbadge.limes.pink/api/server/https://discord.gg/c8JXA7qrPm?style=flat" alt="Discord Badge" />
-  </a>
   <a href="https://www.ko-fi.com/alexander5015">
     <img src="https://srv-cdn.himpfen.io/badges/kofi/kofi-flat.svg" alt="Ko-Fi" />
   </a>
@@ -34,7 +31,6 @@ Say hello to **Dynamite**, the coolest way to make your MacBook’s notch the st
 - [Roadmap](#-roadmap)
 - [Building from Source](#building-from-source)
 - [Contributing](#-contributing)
-- [Join our Discord Server](#join-our-discord-server)
 - [Star History](#star-history)
 - [Buy us a coffee!](#buy-us-a-coffee)
 - [Acknowledgments](#-acknowledgments)-->
@@ -106,7 +102,6 @@ brew install --cask TheBoredTeam/dynamite/dynamite
 - [x] Playback live activity 🎧
 - [x] Calendar integration 📆
 - [x] Reminders integration ☑️
-- [x] Mirror 📷
 - [x] Charging indicator and current percentage 🔋
 - [x] Customizable gesture control 👆🏻
 - [x] Shelf functionality with AirDrop 📚
@@ -154,10 +149,6 @@ brew install --cask TheBoredTeam/dynamite/dynamite
 
 We’re all about good vibes and awesome contributions! Read [CONTRIBUTING.md](CONTRIBUTING.md) to learn how you can join the fun!
 
-## Join our Discord Server
-
-<a href="https://discord.gg/GvYcYpAKTu" target="_blank"><img src="https://iili.io/28m3GHv.png" alt="Join The Boring Server!" style="height: 60px !important;width: 217px !important;" ></a>
-
 ## Star History
 
 <a href="https://www.star-history.com/#poinncare/Dynamite&Timeline">
@@ -176,11 +167,8 @@ We’re all about good vibes and awesome contributions! Read [CONTRIBUTING.md](C
 
 We would like to express our gratitude to the authors and maintainers of the open-source projects that made this possible. 
 
-## Notable Projects
-- **[MediaRemoteAdapter](https://github.com/ungive/mediaremote-adapter)** –  An open-source project that allowed us to use the Now Playing source in macOS 15.4+
-- **[NotchDrop](https://github.com/Lakr233/NotchDrop)** – An open-source project that has been instrumental in developing the first version of the "Shelf" feature in Dynamite.
+See [credits](CREDITS.md) and [third-party licenses](THIRD_PARTY_LICENSES).
 
-For a full list of licenses and attributions, please see the [Third-Party Licenses](./THIRD_PARTY_LICENSES.md) file.
 
 ### Icon credits: [@maxtron95](https://github.com/maxtron95)
 ### Website credits: [@himanshhhhuv](https://github.com/himanshhhhuv)

@@ -22,27 +22,6 @@ final class YouTubeMusicController: MediaControllerProtocol {
         $playbackState.eraseToAnyPublisher()
     }
 
-    var supportsVolumeControl: Bool {
-        return true
-    }
-
-    var supportsFavorite: Bool { true }
-
-    func setFavorite(_ favorite: Bool) async {
-        do {
-            let token = try await authManager.authenticate()
-            if favorite && !playbackState.isFavorite {
-                _ = try await httpClient.toggleLike(token: token)
-            } else if !favorite && playbackState.isFavorite {
-                _ = try await httpClient.toggleLike(token: token)
-            }
-            try? await Task.sleep(for: .milliseconds(150))
-            await updatePlaybackInfo()
-        } catch {
-            print("[YouTubeMusicController] Failed to set favorite: \(error)")
-        }
-    }
-
     // MARK: - Private Properties
     private let configuration: YouTubeMusicConfiguration
     private let httpClient: YouTubeMusicHTTPClient
@@ -85,18 +64,6 @@ final class YouTubeMusicController: MediaControllerProtocol {
         await sendCommand(endpoint: "/seek-to", method: "POST", body: payload)
     }
 
-    func setVolume(_ level: Double) async {
-        let clampedLevel = max(0.0, min(1.0, level))
-        let volumePercentage = Int(clampedLevel * 100)
-        let payload = ["volume": volumePercentage]
-        await sendCommand(endpoint: "/volume", method: "POST", body: payload)
-    }
-    func fetchShuffleState() async { await sendCommand(endpoint: "/shuffle", method: "GET", refresh: false) }
-    func fetchRepeatMode() async { await sendCommand(endpoint: "/repeat-mode", method: "GET", refresh: false) }
-    
-    func toggleShuffle() async { await sendCommand(endpoint: "/shuffle", method: "POST") }
-    func toggleRepeat() async { await sendCommand(endpoint: "/switch-repeat", method: "POST") }
-
     func isActive() -> Bool {
         NSWorkspace.shared.runningApplications.contains {
             $0.bundleIdentifier == configuration.bundleIdentifier
@@ -113,27 +80,6 @@ final class YouTubeMusicController: MediaControllerProtocol {
             let token = try await authManager.authenticate()
             let response = try await httpClient.getPlaybackInfo(token: token)
             await updatePlaybackState(with: response)
-            // Fetch like state if supported
-            do {
-                let likeResp = try await httpClient.getLikeState(token: token)
-                var newState = playbackState
-                    if let state = likeResp.state {
-                        switch state.uppercased() {
-                        case "LIKE":
-                            newState.isFavorite = true
-                        case "DISLIKE":
-                            // We don't have a separate dislike UI yet, treat as not favorited
-                            newState.isFavorite = false
-                        default:
-                            newState.isFavorite = false
-                        }
-                    } else {
-                        newState.isFavorite = false
-                    }
-                playbackState = newState
-            } catch {
-                // Don't treat it as an error if the like endpoint doesn't exist — just skip
-            }
         } catch YouTubeMusicError.authenticationRequired {
             await authManager.invalidateToken()
         } catch {
@@ -265,40 +211,6 @@ final class YouTubeMusicController: MediaControllerProtocol {
             copied.currentTime = newPosition
             copied.lastUpdated = Date()
             if copied != playbackState { playbackState = copied }
-
-        case .repeatChanged:
-            guard let data = message.extractData() else { return }
-            var copy = playbackState
-
-            if let repeatStr = data["repeat"] as? String {
-                switch repeatStr.uppercased() {
-                case "NONE": copy.repeatMode = .off
-                case "ALL": copy.repeatMode = .all
-                case "ONE": copy.repeatMode = .one
-                default: break
-                }
-            }
-            copy.lastUpdated = Date()
-            if copy != playbackState { playbackState = copy }
-
-        case .shuffleChanged:
-            guard let data = message.extractData() else { return }
-            var copy = playbackState
-            if let shuffle = data["shuffle"] as? Bool { copy.isShuffled = shuffle }
-            else if let shuffle = data["isShuffled"] as? Bool { copy.isShuffled = shuffle }
-            copy.lastUpdated = Date()
-            if copy != playbackState { playbackState = copy }
-
-        case .volumeChanged:
-            guard let data = message.extractData() else { return }
-            var copy = playbackState
-            if let volume = data["volume"] as? Double {
-                copy.volume = volume / 100.0
-            } else if let volume = data["volume"] as? Int {
-                copy.volume = Double(volume) / 100.0
-            }
-            copy.lastUpdated = Date()
-            if copy != playbackState { playbackState = copy }
         }
     }
     
@@ -339,47 +251,24 @@ final class YouTubeMusicController: MediaControllerProtocol {
             return
         }
         
-        await fetchRepeatMode()
-        await fetchShuffleState()
         await updatePlaybackInfo()
     }
     
     private func sendCommand(
         endpoint: String,
         method: String = "POST",
-        body: (any Codable & Sendable)? = nil,
-        refresh: Bool = true
+        body: (any Codable & Sendable)? = nil
     ) async {
         do {
             let token = try await authManager.authenticate()
             
-            let data = try await httpClient.sendCommand(
+            _ = try await httpClient.sendCommand(
                 endpoint: endpoint,
                 method: method,
                 body: body,
                 token: token
             )
-            // Lightweight endpoint-specific parsing
-            if endpoint == "/shuffle" {
-                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let shuffleState = json["state"] as? Bool {
-                    playbackState.isShuffled = shuffleState
-                } else {
-                    playbackState.isShuffled = !playbackState.isShuffled
-                }
-            } else if endpoint == "/repeat-mode" {
-                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                    if let mode = json["mode"] as? String { updateRepeatMode(mode) }
-                }
-            }  else if endpoint == "/switch-repeat" {
-                // Find next repeat mode
-                let nextMode: RepeatMode
-                switch playbackState.repeatMode {
-                case .off: nextMode = .all
-                case .all: nextMode = .one
-                case .one: nextMode = .off
-                }
-                playbackState.repeatMode = nextMode
-            } else if refresh && webSocketClient == nil {
+            if webSocketClient == nil {
                 try? await Task.sleep(for: .milliseconds(100))
                 await updatePlaybackInfo()
             }
@@ -417,23 +306,6 @@ final class YouTubeMusicController: MediaControllerProtocol {
 
         newState.lastUpdated = Date()
         
-        if let shuffled = response.isShuffled {
-            newState.isShuffled = shuffled
-        }
-        
-        if let mode = response.repeatMode {
-            switch mode {
-            case 0: newState.repeatMode = .off
-            case 1: newState.repeatMode = .all
-            case 2: newState.repeatMode = .one
-            default: break
-            }
-        }
-
-        if let volume = response.volume {
-            newState.volume = volume / 100.0
-        }
-
         if newState != playbackState {
             playbackState = newState
 
@@ -469,15 +341,4 @@ final class YouTubeMusicController: MediaControllerProtocol {
         NSWorkspace.shared.open(url)
     }
 
-     private func updateRepeatMode(_ mode: String) {
-        var target: RepeatMode? = nil
-        switch mode {
-            case "NONE": target = .off
-            case "ALL": target = .all
-            case "ONE": target = .one
-            default: break
-        }
-        if let target, target != playbackState.repeatMode { playbackState.repeatMode = target }
-    }
-    
 }

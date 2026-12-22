@@ -6,8 +6,6 @@
 	<true/>
 	<key>com.apple.security.automation.apple-events</key>
 	<true/>
-	<key>com.apple.security.device.camera</key>
-	<true/>
 	<key>com.apple.security.personal-information.calendars</key>
 	<true/>
 	<key>com.apple.security.files.bookmarks.app-scope</key>
@@ -34,11 +32,20 @@
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
 	</array>
-	<!-- Agent detection + AI usage: read CLI install dirs and auth files (Orca/CodexBar parity) -->
+	<!-- Agent detection + AI usage: read CLI install dirs and auth files -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
 	<array>
-		<string>/.claude/</string>
 		<string>/.codex/</string>
+		<string>/Applications/Codex.app/</string>
+		<string>/.opencode/</string>
+		<string>/.kimi-code/</string>
+		<string>/.minimax-code/</string>
+		<string>/.vite-plus/</string>
+		<string>/.nix-profile/</string>
+		<string>/.cargo/bin/</string>
+		<string>/Library/Application Support/fnm/</string>
+		<string>/Library/Application Support/orca/orca-data.json</string>
+		<string>/Library/Application Support/orca/profiles/local-default/orca-data.json</string>
 		<string>/.grok/</string>
 		<string>/.config/</string>
 		<string>/.local/</string>
@@ -52,21 +59,25 @@
 		<string>/Library/pnpm/</string>
 		<string>/.gemini/</string>
 		<string>/.npm/</string>
+		<string>/Library/Application Support/Dynamite/ClaudeUsage.json</string>
 	</array>
-	<!-- Persist refreshed OAuth tokens + exported sessions so providers do not drop after restart/expiry -->
+	<!-- Codex CLI may renew the saved session inside its own managed profile. -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
 	<array>
-		<string>/Library/Application Support/Dynamite/</string>
-		<string>/.claude/</string>
-		<string>/.codex/</string>
-		<string>/.grok/</string>
+		<string>/Library/Application Support/orca/codex-accounts/</string>
 	</array>
 	<key>com.apple.security.temporary-exception.files.absolute-path.read-only</key>
 	<array>
 		<string>/opt/homebrew/bin/</string>
+		<string>/opt/local/bin/</string>
+		<string>/nix/store/</string>
 		<string>/opt/homebrew/sbin/</string>
+		<string>/opt/homebrew/Caskroom/claude-code/</string>
+		<string>/opt/homebrew/Caskroom/claude-code@latest/</string>
 		<string>/usr/local/bin/</string>
 		<string>/usr/local/sbin/</string>
+		<string>/usr/local/Caskroom/claude-code/</string>
+		<string>/usr/local/Caskroom/claude-code@latest/</string>
 		<string>/usr/bin/</string>
 		<string>/bin/</string>
 	</array>

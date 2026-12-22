@@ -250,7 +250,7 @@ enum QuickLookPanelSizing {
 
 private final class QuickLookKeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
+    override var canBecomeMain: Bool { true }
 }
 
 @MainActor
@@ -292,6 +292,9 @@ final class QuickLookHostController {
         host.orderFrontRegardless()
         host.makeKeyAndOrderFront(nil)
         host.makeFirstResponder(hostView)
+        // Quick Look takes key focus when shown. Keep the preview data source
+        // in the main window's responder chain after that handoff.
+        host.makeMain()
 
         guard let ql = QLPreviewPanel.shared() else {
             fallbackQLManage(urls: urls)
